@@ -36,16 +36,20 @@ Skill untuk pakai **Saga Gateway MCP** (server MCP lokal di repo ini) agar AI ag
 3. `check_whatsapp_number` (read, butuh API key)
    - Preflight: cek nomor terdaftar di WhatsApp. Param: `phone_number`.
    - Endpoint: `GET /contacts/check-registered-whatsapp?to=...`
-4. `get_session_statistic` (read, butuh API key)
+4. `upload_media` (write, butuh API key)
+   - Upload file lokal ke file management gateway. Param: `file_path` (path absolut).
+   - Endpoint: `POST /media` (multipart, field `file`). Hasil: `url`.
+   - Wajib sebelum kirim `image`/`document`. Butuh paket Premium/Enterprise (`403` di paket Free).
+5. `get_session_statistic` (read, butuh API key)
    - Cek status device/session. Pastikan `status_device` = `open` sebelum kirim.
-5. `get_message_logs` (read, butuh API key)
+6. `get_message_logs` (read, butuh API key)
    - Verifikasi hasil kirim. Param: `q`, `direction` (`incoming|outgoing`), `limit`.
-6. `send_whatsapp` (write, butuh API key)
+7. `send_whatsapp` (write, butuh API key)
    - Kirim pesan WA ke **satu kontak**. Param utama:
      - `type`: `text` | `image` | `document`
      - `to` (wajib): nomor tujuan (`08xx`/`628xx`/`+62`) atau JID grup (`...@g.us`)
      - `text`: isi pesan (support placeholder `{name}` / `{key}`)
-     - `url`, `caption` (opsional) untuk `image`/`document`
+     - `url` (hasil `upload_media`), `caption` (opsional) untuk `image`/`document`
      - `metadata`: object untuk isi placeholder
 
 ## Contoh payload tool
@@ -56,13 +60,14 @@ Skill untuk pakai **Saga Gateway MCP** (server MCP lokal di repo ini) agar AI ag
 ```
 
 ### Image / Document
+Flow: `upload_media` (file lokal) → dapat `url` → `send_whatsapp`.
 ```json
-{"type":"image","to":"6281234567890","url":"https://contoh.com/file.jpg","caption":"Invoice {order_id}","metadata":{"order_id":"INV-001"}}
+{"type":"image","to":"6281234567890","url":"https://cdn.saga-gateway.id/media/brosur.jpg","caption":"Invoice {order_id}","metadata":{"order_id":"INV-001"}}
 ```
 
 ### Document
 ```json
-{"type":"document","to":"6281234567890","url":"https://contoh.com/invoice.pdf","caption":"Invoice {order_id}","metadata":{"order_id":"INV-001"}}
+{"type":"document","to":"6281234567890","url":"https://cdn.saga-gateway.id/media/invoice.pdf","caption":"Invoice {order_id}","metadata":{"order_id":"INV-001"}}
 ```
 
 ## Konsep penting
@@ -83,8 +88,9 @@ Skill untuk pakai **Saga Gateway MCP** (server MCP lokal di repo ini) agar AI ag
 ## Alur aman kirim
 1. `get_session_statistic` → pastikan `open`.
 2. (opsional) `check_whatsapp_number` → pastikan nomor tujuan terdaftar WA.
-3. `send_whatsapp` → kirim payload.
-4. `get_message_logs` → cek status `pending/success/failed`.
+3. Untuk media: `upload_media` (file lokal) → simpan `url`.
+4. `send_whatsapp` → kirim payload (pakai `url` hasil upload untuk image/document).
+5. `get_message_logs` → cek status `pending/success/failed`.
 
 ## Error umum
 - `422`: payload salah (field tidak sesuai, salah pakai `to` vs `senderNumbers`).

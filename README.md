@@ -27,6 +27,7 @@ Cocok untuk user yang mau operasi WhatsApp dari chat AI: ambil API key, cek nomo
 | `get_api_key` | Ambil API key pakai nomor WA + password (setup awal) | auth |
 | `scan_whatsapp` | Tautkan nomor WA (QR / pairing code); QR PNG disimpan ke file | write |
 | `check_whatsapp_number` | Cek nomor terdaftar di WhatsApp (preflight) | read |
+| `upload_media` | Upload file lokal ke file management gateway, dapat `url` | write |
 | `send_whatsapp` | Kirim pesan WA ke satu kontak (text/image/document) | write |
 | `get_session_statistic` | Cek status device/session gateway | read |
 | `get_message_logs` | Cek log pesan untuk verifikasi | read |

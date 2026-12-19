@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -38,11 +40,6 @@ func (c *Client) requireAPIKey() error {
 }
 
 func (c *Client) doJSON(ctx context.Context, method, path string, query url.Values, body any) (map[string]any, error) {
-	u := c.baseURL + path
-	if len(query) > 0 {
-		u += "?" + query.Encode()
-	}
-
 	var r io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -51,15 +48,25 @@ func (c *Client) doJSON(ctx context.Context, method, path string, query url.Valu
 		}
 		r = bytes.NewReader(b)
 	}
+	return c.do(ctx, method, path, query, r, "application/json")
+}
 
-	req, err := http.NewRequestWithContext(ctx, method, u, r)
+func (c *Client) do(ctx context.Context, method, path string, query url.Values, body io.Reader, contentType string) (map[string]any, error) {
+	u := c.baseURL + path
+	if len(query) > 0 {
+		u += "?" + query.Encode()
+	}
+
+	req, err := http.NewRequestWithContext(ctx, method, u, body)
 	if err != nil {
 		return nil, err
 	}
 	if c.apiKey != "" {
 		req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	}
-	req.Header.Set("Content-Type", "application/json")
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
 	req.Header.Set("Accept", "application/json")
 
 	res, err := c.http.Do(req)
@@ -119,6 +126,31 @@ func (c *Client) MessageLogs(ctx context.Context, q, direction string, limit int
 	}
 	v.Set("order_by", "desc")
 	return c.doJSON(ctx, http.MethodGet, "/message-logs", v, nil)
+}
+
+func (c *Client) UploadMedia(ctx context.Context, filePath string) (map[string]any, error) {
+	if err := c.requireAPIKey(); err != nil {
+		return nil, err
+	}
+	f, err := os.Open(filePath)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	part, err := w.CreateFormFile("file", filepath.Base(filePath))
+	if err != nil {
+		return nil, err
+	}
+	if _, err := io.Copy(part, f); err != nil {
+		return nil, err
+	}
+	if err := w.Close(); err != nil {
+		return nil, err
+	}
+	return c.do(ctx, http.MethodPost, "/media", nil, &buf, w.FormDataContentType())
 }
 
 func (c *Client) Login(ctx context.Context, phoneNumber, password string) (map[string]any, error) {

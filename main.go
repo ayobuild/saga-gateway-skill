@@ -84,6 +84,16 @@ func main() {
 		return toolResult("get_message_logs", map[string]any{"q": q, "direction": direction, "limit": limit}, res, err)
 	})
 
+	uploadTool := mcp.NewTool("upload_media",
+		mcp.WithDescription("Upload file lokal ke file management Saga Gateway (POST /media) dan dapatkan url untuk send_whatsapp image/document. Butuh paket Premium/Enterprise."),
+		mcp.WithString("file_path", mcp.Description("Path absolut file lokal (jpg/png/pdf/dll)."), mcp.Required()),
+	)
+	s.AddTool(uploadTool, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		filePath := req.GetString("file_path", "")
+		res, err := client.UploadMedia(ctx, filePath)
+		return toolResult("upload_media", map[string]any{"file_path": filePath}, res, err)
+	})
+
 	scanTool := mcp.NewTool("scan_whatsapp",
 		mcp.WithDescription("Tautkan nomor WhatsApp ke gateway (QR atau pairing code). Untuk mode qr, gambar QR (data URL) otomatis disimpan sebagai PNG dan field code diganti path file. Setelah scan/pairing, cek status dengan get_session_statistic."),
 		mcp.WithString("mode", mcp.Description("qr|pairing"), mcp.Required()),
