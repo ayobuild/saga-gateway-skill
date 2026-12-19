@@ -91,6 +91,16 @@ func main() {
 		return toolResult("get_message_logs", map[string]any{"q": q, "direction": direction, "limit": limit}, res, err)
 	})
 
+	scanTool := mcp.NewTool("scan_whatsapp",
+		mcp.WithDescription("Tautkan nomor WhatsApp ke gateway (QR atau pairing code). Setelah scan/pairing, cek status dengan get_session_statistic."),
+		mcp.WithString("mode", mcp.Description("qr|pairing"), mcp.Required()),
+	)
+	s.AddTool(scanTool, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		mode := req.GetString("mode", "")
+		res, err := client.ScanWhatsApp(ctx, mode)
+		return toolResult("scan_whatsapp", map[string]any{"mode": mode}, res, err)
+	})
+
 	checkTool := mcp.NewTool("check_whatsapp_number",
 		mcp.WithDescription("Cek apakah nomor terdaftar di WhatsApp (preflight sebelum kirim)."),
 		mcp.WithString("phone_number", mcp.Description("Nomor yang dicek (08xx/628xx/+62)."), mcp.Required()),

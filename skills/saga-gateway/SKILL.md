@@ -28,14 +28,18 @@ Skill untuk pakai **Saga Gateway MCP** (server MCP lokal di repo ini) agar AI ag
 1. `get_api_key` (auth/setup)
    - Ambil API key dari nomor WA + password. Param: `phone_number`, `password`.
    - Gunakan untuk setup awal; simpan hasil `api_key` ke env `SAGA_GATEWAY_API_KEY`, lalu restart MCP client/server.
-2. `check_whatsapp_number` (read, butuh API key)
+2. `scan_whatsapp` (write, butuh API key)
+   - Tautkan nomor WA ke gateway. Param: `mode` (`qr` | `pairing`).
+   - `qr` → response berisi QR (data URL) untuk di-scan. `pairing` → kode 8 digit untuk ditautkan via nomor telepon.
+   - Setelah scan/pairing, tunggu lalu cek `get_session_statistic`.
+3. `check_whatsapp_number` (read, butuh API key)
    - Preflight: cek nomor terdaftar di WhatsApp. Param: `phone_number`.
    - Endpoint: `GET /contacts/check-registered-whatsapp?to=...`
-3. `get_session_statistic` (read, butuh API key)
+4. `get_session_statistic` (read, butuh API key)
    - Cek status device/session. Pastikan `status_device` = `open` sebelum kirim.
-4. `get_message_logs` (read, butuh API key)
+5. `get_message_logs` (read, butuh API key)
    - Verifikasi hasil kirim. Param: `q`, `direction` (`incoming|outgoing`), `limit`.
-5. `send_whatsapp` (write, butuh API key)
+6. `send_whatsapp` (write, butuh API key)
    - Kirim pesan WA. Param utama:
      - `type`: `text` | `media` | `vcard`
      - `to`: nomor tujuan (`08xx`/`628xx`/`+62`) atau JID grup (`...@g.us`) untuk kirim 1 tujuan

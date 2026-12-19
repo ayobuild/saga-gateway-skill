@@ -128,6 +128,13 @@ func (c *Client) Login(ctx context.Context, phoneNumber, password string) (map[s
 	})
 }
 
+func (c *Client) ScanWhatsApp(ctx context.Context, mode string) (map[string]any, error) {
+	if err := c.requireAPIKey(); err != nil {
+		return nil, err
+	}
+	return c.doJSON(ctx, http.MethodPost, "/whatsapp/scan", nil, map[string]any{"mode": mode})
+}
+
 func (c *Client) CheckRegisteredWA(ctx context.Context, phone string) (map[string]any, error) {
 	if err := c.requireAPIKey(); err != nil {
 		return nil, err

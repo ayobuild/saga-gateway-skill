@@ -25,6 +25,7 @@ Cocok untuk user yang mau operasi WhatsApp dari chat AI: ambil API key, cek nomo
 | Tool | Fungsi | Tipe |
 |---|---|---|
 | `get_api_key` | Ambil API key pakai nomor WA + password (setup awal) | auth |
+| `scan_whatsapp` | Tautkan nomor WA (QR / pairing code) | write |
 | `check_whatsapp_number` | Cek nomor terdaftar di WhatsApp (preflight) | read |
 | `send_whatsapp` | Kirim pesan WA (text/media/vcard/broadcast) | write |
 | `get_session_statistic` | Cek status device/session gateway | read |
