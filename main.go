@@ -25,47 +25,36 @@ func main() {
 	s := server.NewMCPServer("saga-gateway-skill", "0.1.0")
 
 	sendTool := mcp.NewTool("send_whatsapp",
-		mcp.WithDescription("Kirim pesan WhatsApp via Saga Gateway. Respons 200 = masuk antrean (bukan pasti terkirim). Untuk blast: gunakan isBroadcast=true + senderNumbers."),
-		mcp.WithString("type", mcp.Description("text|media|vcard"), mcp.DefaultString("text")),
-		mcp.WithString("to", mcp.Description("Nomor tujuan (08xx/628xx/+62) atau JID grup. Kosongkan bila isBroadcast=true.")),
+		mcp.WithDescription("Kirim pesan WhatsApp ke satu kontak via Saga Gateway (text, image, document). Respons 200 = masuk antrean (bukan pasti terkirim)."),
+		mcp.WithString("type", mcp.Description("text|image|document"), mcp.DefaultString("text")),
+		mcp.WithString("to", mcp.Description("Nomor tujuan (08xx/628xx/+62) atau JID grup."), mcp.Required()),
 		mcp.WithString("text", mcp.Description("Isi pesan (type=text). Mendukung {name} dan metadata key.")),
-		mcp.WithString("url", mcp.Description("URL media (type=media).")),
-		mcp.WithString("mediaType", mcp.Description("image|video|document|audio (type=media).")),
-		mcp.WithString("caption", mcp.Description("Caption media (type=media), wajib walau string kosong.")),
-		mcp.WithString("contactName", mcp.Description("Nama kontak (type=vcard).")),
-		mcp.WithString("contactPhone", mcp.Description("Nomor kontak (type=vcard).")),
-		mcp.WithBoolean("isBroadcast", mcp.Description("true untuk blast banyak nomor.")),
-		mcp.WithArray("senderNumbers", mcp.Description("Daftar nomor tujuan untuk blast (1-250)."), mcp.WithStringItems()),
+		mcp.WithString("url", mcp.Description("URL media (type=image|document).")),
+		mcp.WithString("caption", mcp.Description("Caption media (type=image|document), opsional.")),
 		mcp.WithObject("metadata", mcp.Description("Key-value untuk placeholder {key} di text/caption.")),
 	)
 	s.AddTool(sendTool, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		payload := map[string]any{}
+		payload := map[string]any{"to": req.GetString("to", "")}
 		putStr := func(key string) {
 			if v := req.GetString(key, ""); v != "" {
 				payload[key] = v
 			}
 		}
-		putStr("type")
-		putStr("to")
-		putStr("text")
-		putStr("url")
-		putStr("mediaType")
-		// caption boleh kosong tapi perlu dikirim jika user set? handle explicit
-		args := req.GetArguments()
-		if _, ok := args["caption"]; ok {
-			payload["caption"] = req.GetString("caption", "")
-		}
-		putStr("contactName")
-		putStr("contactPhone")
-		if v, ok := args["isBroadcast"]; ok {
-			if b, ok := v.(bool); ok {
-				payload["isBroadcast"] = b
+		switch kind := req.GetString("type", "text"); kind {
+		case "text":
+			payload["type"] = "text"
+			putStr("text")
+		case "image", "document":
+			payload["type"] = "media"
+			payload["mediaType"] = kind
+			putStr("url")
+			if _, ok := req.GetArguments()["caption"]; ok {
+				payload["caption"] = req.GetString("caption", "")
 			}
+		default:
+			return mcp.NewToolResultError("type harus text|image|document"), nil
 		}
-		if v, ok := args["senderNumbers"]; ok {
-			payload["senderNumbers"] = v
-		}
-		if v, ok := args["metadata"]; ok {
+		if v, ok := req.GetArguments()["metadata"]; ok {
 			payload["metadata"] = v
 		}
 

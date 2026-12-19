@@ -41,14 +41,11 @@ Skill untuk pakai **Saga Gateway MCP** (server MCP lokal di repo ini) agar AI ag
 5. `get_message_logs` (read, butuh API key)
    - Verifikasi hasil kirim. Param: `q`, `direction` (`incoming|outgoing`), `limit`.
 6. `send_whatsapp` (write, butuh API key)
-   - Kirim pesan WA. Param utama:
-     - `type`: `text` | `media` | `vcard`
-     - `to`: nomor tujuan (`08xx`/`628xx`/`+62`) atau JID grup (`...@g.us`) untuk kirim 1 tujuan
+   - Kirim pesan WA ke **satu kontak**. Param utama:
+     - `type`: `text` | `image` | `document`
+     - `to` (wajib): nomor tujuan (`08xx`/`628xx`/`+62`) atau JID grup (`...@g.us`)
      - `text`: isi pesan (support placeholder `{name}` / `{key}`)
-     - `url`, `mediaType` (`image|video|document|audio`), `caption` (wajib ada saat media, boleh string kosong)
-     - `contactName`, `contactPhone` untuk vcard
-     - `isBroadcast`: `true` untuk blast
-     - `senderNumbers`: daftar nomor tujuan blast (1-250), pakai ini saat broadcast (jangan pakai `to`)
+     - `url`, `caption` (opsional) untuk `image`/`document`
      - `metadata`: object untuk isi placeholder
 
 ## Contoh payload tool
@@ -58,19 +55,14 @@ Skill untuk pakai **Saga Gateway MCP** (server MCP lokal di repo ini) agar AI ag
 {"type":"text","to":"6281234567890","text":"Halo {name}, pesanan {order_id} siap.","metadata":{"name":"Budi","order_id":"INV-001"}}
 ```
 
-### Media
+### Image / Document
 ```json
-{"type":"media","to":"6281234567890","url":"https://contoh.com/file.jpg","mediaType":"image","caption":"Invoice {order_id}","metadata":{"order_id":"INV-001"}}
+{"type":"image","to":"6281234567890","url":"https://contoh.com/file.jpg","caption":"Invoice {order_id}","metadata":{"order_id":"INV-001"}}
 ```
 
-### VCard
+### Document
 ```json
-{"type":"vcard","to":"6281234567890","contactName":"CS Saga","contactPhone":"628111111111"}
-```
-
-### Broadcast
-```json
-{"type":"text","isBroadcast":true,"senderNumbers":["628111","628222"],"text":"Halo {name}","metadata":{"name":"Pelanggan"}}
+{"type":"document","to":"6281234567890","url":"https://contoh.com/invoice.pdf","caption":"Invoice {order_id}","metadata":{"order_id":"INV-001"}}
 ```
 
 ## Konsep penting
@@ -85,7 +77,7 @@ Skill untuk pakai **Saga Gateway MCP** (server MCP lokal di repo ini) agar AI ag
 - Sebelum kirim penting: cek `get_session_statistic` (device harus `open`).
 - Jangan retry buta saat timeout/error jaringan; cek `get_message_logs` dulu (filter `q` nomor tujuan, `direction=outgoing`).
 - Validasi nomor/input sebelum kirim.
-- Blast: batasi jumlah, jangan loop tanpa jeda/rate control.
+- Kirim banyak nomor: panggil tool per nomor dengan jeda/rate control, jangan loop cepat.
 - Bedakan aksi read vs write; untuk aksi write sensitif, minta konfirmasi user.
 
 ## Alur aman kirim
