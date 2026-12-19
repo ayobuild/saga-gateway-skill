@@ -29,8 +29,9 @@ Skill untuk pakai **Saga Gateway MCP** (server MCP lokal di repo ini) agar AI ag
    - Ambil API key dari nomor WA + password. Param: `phone_number`, `password`.
    - Gunakan untuk setup awal; simpan hasil `api_key` ke env `SAGA_GATEWAY_API_KEY`, lalu restart MCP client/server.
 2. `scan_whatsapp` (write, butuh API key)
-   - Tautkan nomor WA ke gateway. Param: `mode` (`qr` | `pairing`).
-   - `qr` → response berisi QR (data URL) untuk di-scan. `pairing` → kode 8 digit untuk ditautkan via nomor telepon.
+   - Tautkan nomor WA ke gateway. Param: `mode` (`qr` | `pairing`), opsional `save_path`.
+   - `qr` → response berisi QR (data URL); otomatis didecode dan disimpan sebagai PNG, field `code` diganti `saved:<path>` (`qr_saved_to`). Default path: `<temp>/saga-gateway-qr.png`. User tinggal buka file PNG itu untuk scan.
+   - `pairing` → kode 8 digit untuk ditautkan via nomor telepon.
    - Setelah scan/pairing, tunggu lalu cek `get_session_statistic`.
 3. `check_whatsapp_number` (read, butuh API key)
    - Preflight: cek nomor terdaftar di WhatsApp. Param: `phone_number`.

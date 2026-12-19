@@ -2,9 +2,13 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"log"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -92,13 +96,27 @@ func main() {
 	})
 
 	scanTool := mcp.NewTool("scan_whatsapp",
-		mcp.WithDescription("Tautkan nomor WhatsApp ke gateway (QR atau pairing code). Setelah scan/pairing, cek status dengan get_session_statistic."),
+		mcp.WithDescription("Tautkan nomor WhatsApp ke gateway (QR atau pairing code). Untuk mode qr, gambar QR (data URL) otomatis disimpan sebagai PNG dan field code diganti path file. Setelah scan/pairing, cek status dengan get_session_statistic."),
 		mcp.WithString("mode", mcp.Description("qr|pairing"), mcp.Required()),
+		mcp.WithString("save_path", mcp.Description("Path file PNG untuk QR (mode=qr). Default: <temp>/saga-gateway-qr.png")),
 	)
 	s.AddTool(scanTool, func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		mode := req.GetString("mode", "")
+		savePath := req.GetString("save_path", "")
 		res, err := client.ScanWhatsApp(ctx, mode)
-		return toolResult("scan_whatsapp", map[string]any{"mode": mode}, res, err)
+		out := map[string]any{"mode": mode}
+		if err == nil && res != nil {
+			if code, ok := res["code"].(string); ok && strings.HasPrefix(code, "data:image") {
+				p, perr := saveDataURL(code, savePath)
+				if perr != nil {
+					out["qr_save_error"] = perr.Error()
+				} else {
+					out["qr_saved_to"] = p
+					res["code"] = "saved:" + p
+				}
+			}
+		}
+		return toolResult("scan_whatsapp", out, res, err)
 	})
 
 	checkTool := mcp.NewTool("check_whatsapp_number",
@@ -126,6 +144,24 @@ func main() {
 	if err := server.ServeStdio(s); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func saveDataURL(dataURL, path string) (string, error) {
+	i := strings.Index(dataURL, "base64,")
+	if i == -1 {
+		return "", fmt.Errorf("bukan data URL base64")
+	}
+	raw, err := base64.StdEncoding.DecodeString(dataURL[i+len("base64,"):])
+	if err != nil {
+		return "", err
+	}
+	if path == "" {
+		path = filepath.Join(os.TempDir(), "saga-gateway-qr.png")
+	}
+	if err := os.WriteFile(path, raw, 0o644); err != nil {
+		return "", err
+	}
+	return path, nil
 }
 
 func toolResult(name string, req any, res map[string]any, err error) (*mcp.CallToolResult, error) {
