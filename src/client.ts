@@ -1,8 +1,14 @@
-import { readFile } from "node:fs/promises";
-import { basename } from "node:path";
-
 export const SAGA_GATEWAY_URL = "https://api.saga-gateway.id";
 const TIMEOUT_MS = 30_000;
+const MIME_TYPES: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  pdf: "application/pdf",
+  csv: "text/csv",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+};
 
 export type Json = Record<string, any>;
 
@@ -98,9 +104,17 @@ export class SagaClient {
     return this.do("POST", "/whatsapp/scan", { json: { mode } });
   }
 
-  closeWhatsApp() {
+  async closeWhatsApp(): Promise<Json> {
     this.requireKey();
-    return this.do("POST", "/whatsapp/close");
+    try {
+      return await this.do("POST", "/whatsapp/close");
+    } catch (err) {
+      // sudah tertutup = tujuan tercapai, jangan jadikan error
+      if (err instanceof SagaHTTPError && err.response._http_status === 400 && /not found/i.test(String(err.response.message))) {
+        return { message: "WhatsApp session already closed", _http_status: 200 };
+      }
+      throw err;
+    }
   }
 
   async checkRegisteredWA(phone: string): Promise<Json> {
@@ -116,11 +130,12 @@ export class SagaClient {
     }
   }
 
-  async uploadMedia(filePath: string): Promise<Json> {
+  async uploadMedia(data: Uint8Array, filename: string): Promise<Json> {
     this.requireKey();
-    const data = await readFile(filePath);
+    const ext = filename.split(".").pop()?.toLowerCase() ?? "";
+    const type = MIME_TYPES[ext] ?? "application/octet-stream";
     const form = new FormData();
-    form.append("file", new Blob([data]), basename(filePath));
+    form.append("file", new Blob([new Uint8Array(data)], { type }), filename);
     return this.do("POST", "/media", { form });
   }
 }

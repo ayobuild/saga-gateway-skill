@@ -1,0 +1,11 @@
+services:
+  mcp:
+    build:
+      context: .
+    image: ayobuild-saga-mcp:latest
+    restart: unless-stopped
+    environment:
+      MCP_TRANSPORT: http
+      MCP_ADDR: ":8080"
+    ports:
+      - "8081:8080"

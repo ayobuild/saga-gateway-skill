@@ -75,6 +75,7 @@ Setelah terpasang, cukup bicara biasa ke AI:
 | `get_message_logs` | Cek laporan pesan yang dikirim | baca |
 
 Hal penting:
+- `upload_media` di mode lokal memakai `file_path`; di mode remote kirim isi file sebagai `file_base64` + `filename` (server tidak bisa membaca file di laptop user).
 - Pesan "berhasil dikirim" dari server berarti **masuk antrean**, belum tentu sudah diterima HP tujuan.
 - Tidak ada penanda anti-kirim-ganda. Kalau ragu, cek laporan dulu sebelum kirim ulang.
 - `upload_media` butuh paket Premium/Enterprise.
@@ -103,11 +104,11 @@ Kalau sudah dipublikasikan ke npm: `npx saga-gateway-skill`.
 ### Jalankan dengan Docker
 
 ```bash
-docker build -t saga-gateway-skill .
-docker run --rm -p 8080:8080 saga-gateway-skill
+docker compose up -d --build
 ```
 
-Container otomatis memakai mode online di port 8080. Cek server hidup: `curl http://localhost:8080/health`.
+Container memakai mode online di port 8080, dipublikasikan di `8081` (port `8080` host dipakai project landing). Cek server hidup: `curl http://localhost:8081/health`.
+Lihat log: `docker compose logs -f mcp`. Hentikan: `docker compose down`.
 
 ### Daftarkan di aplikasi AI
 

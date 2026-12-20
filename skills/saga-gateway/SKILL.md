@@ -52,7 +52,8 @@ Urut sesuai alur pakai.
    - Tautkan nomor WA ke gateway. Param: `mode` (`qr` | `pairing`), opsional `save_path`.
    - `qr` → response berisi QR (data URL); otomatis didecode dan disimpan sebagai PNG, field `code` diganti `saved:<path>` (`qr_saved_to`). Default path: `<temp>/saga-gateway-qr.png`.
    - `qr` juga mengembalikan `qr_ascii` (teks blok) agar QR bisa langsung ditampilkan di chat; matikan dengan `ascii: false`.
-   - Response MCP memuat `image` block (PNG base64) selain teks; client yang mendukung bisa merender QR langsung. Bila tidak, pakai `qr_saved_to` atau `qr_ascii`.
+   - Response MCP memuat `image` block (PNG base64) selain teks; client yang mendukung bisa merender QR langsung. Bila tidak, pakai `qr_ascii`.
+   - Mode remote/HTTP: field path bernama `qr_saved_to_server` (lokasi di server, bukan di mesin user); `code` = `image`.
    - `pairing` → kode 8 digit untuk ditautkan via nomor telepon.
    - Setelah scan/pairing, tunggu lalu cek `get_session_statistic`.
 3. `get_session_statistic` (read, butuh API key)
@@ -61,9 +62,10 @@ Urut sesuai alur pakai.
    - Preflight: cek nomor terdaftar di WhatsApp. Param: `phone_number`.
    - Endpoint: `GET /contacts/check-registered-whatsapp?to=...`
 5. `upload_media` (write, butuh API key)
-   - Upload file lokal ke file management gateway. Param: `file_path` (path absolut).
+   - Upload file ke file management gateway. Param: `file_path` (mode lokal) atau `file_base64` + `filename` (mode remote; server tidak bisa membaca disk user).
    - Endpoint: `POST /media` (multipart, field `file`). Hasil: `url`.
    - Wajib sebelum kirim `image`/`document`. Butuh paket Premium/Enterprise (`403` di paket Free).
+   - Ekstensi yang diterima: csv, xls, xlsx, png, jpg, jpeg, pdf.
 6. `send_whatsapp` (write, butuh API key)
    - Kirim pesan WA ke **satu kontak**. Param utama:
      - `type`: `text` | `image` | `document`

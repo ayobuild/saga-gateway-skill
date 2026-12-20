@@ -39,3 +39,35 @@ test("error non-2xx dilempar sebagai SagaHTTPError dengan response API", async (
 test("tool butuh API key menolak jalan tanpa key", () => {
   assert.throws(() => new SagaClient("").statistic(), /SAGA_GATEWAY_API_KEY wajib/);
 });
+
+test("uploadMedia mengirim multipart dengan nama file", async () => {
+  const original = globalThis.fetch;
+  let body: FormData | undefined;
+  globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+    body = init?.body as FormData;
+    return new Response(JSON.stringify({ url: "https://cdn.saga-gateway.id/media/foto.png" }), { status: 200 });
+  }) as typeof fetch;
+  try {
+    const res = await new SagaClient("key").uploadMedia(Buffer.from("isi-file"), "foto.png");
+    const file = body?.get("file") as File;
+    assert.equal(file.name, "foto.png");
+    assert.equal(file.type, "image/png");
+    assert.equal(Buffer.from(await file.arrayBuffer()).toString(), "isi-file");
+    assert.equal(res.url, "https://cdn.saga-gateway.id/media/foto.png");
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("closeWhatsApp menganggap sesi tidak ditemukan sebagai sudah tertutup", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({ message: "Session 628 not found." }), { status: 400 })) as typeof fetch;
+  try {
+    const res = await new SagaClient("key").closeWhatsApp();
+    assert.match(String(res.message), /already closed/i);
+    assert.equal(res._http_status, 200);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

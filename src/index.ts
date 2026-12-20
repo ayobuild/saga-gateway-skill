@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFile } from "node:fs/promises";
 import { createServer as createHttpServer, type IncomingMessage } from "node:http";
+import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -127,8 +128,14 @@ export function createServer(): McpServer {
           }
           try {
             const path = await saveDataUrl(dataUrl, args.save_path);
-            res.qr_saved_to = path;
-            res.code = `saved:${path}`;
+            if (isHttpMode()) {
+              // path ada di server, bukan di mesin user
+              res.qr_saved_to_server = path;
+              res.code = "image";
+            } else {
+              res.qr_saved_to = path;
+              res.code = `saved:${path}`;
+            }
           } catch (err) {
             res.qr_save_error = err instanceof Error ? err.message : String(err);
           }
@@ -206,10 +213,36 @@ export function createServer(): McpServer {
     {
       description:
         "Upload file lokal ke file management Saga Gateway (POST /media) dan dapatkan url untuk send_whatsapp image/document. Butuh paket Premium/Enterprise.",
-      inputSchema: { file_path: z.string().describe("Path absolut file lokal (jpg/png/pdf/dll).") },
+      inputSchema: {
+        file_path: z.string().optional().describe("Path absolut file lokal (mode lokal/stdio)."),
+        file_base64: z.string().optional().describe("Isi file dalam base64 (mode remote: server tidak bisa membaca disk user)."),
+        filename: z.string().optional().describe("Nama file media. Default: nama dari file_path atau upload.bin."),
+      },
     },
     (args, extra) =>
-      runTool("upload_media", { file_path: args.file_path }, () => clientFor(extra).uploadMedia(args.file_path))
+      runTool(
+        "upload_media",
+        {
+          file_path: args.file_path ?? "",
+          file_base64: args.file_base64 ? `<${args.file_base64.length} chars base64>` : "",
+          filename: args.filename ?? "",
+        },
+        async () => {
+          let data: Buffer;
+          let filename = args.filename?.trim() ?? "";
+          if (args.file_base64) {
+            data = Buffer.from(args.file_base64, "base64");
+            filename ||= "upload.bin";
+          } else if (args.file_path) {
+            data = await readFile(args.file_path);
+            filename ||= basename(args.file_path);
+          } else {
+            throw new Error("isi salah satu: file_path (lokal) atau file_base64 (remote)");
+          }
+          if (data.length === 0) throw new Error("file kosong atau base64 tidak valid");
+          return clientFor(extra).uploadMedia(data, filename);
+        }
+      )
   );
 
   server.registerTool(
