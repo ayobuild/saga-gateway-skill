@@ -78,6 +78,20 @@ Urut sesuai alur pakai.
 8. `close_whatsapp` (write, butuh API key)
    - Putuskan koneksi WhatsApp dari gateway tanpa menghapus data. Tanpa param.
    - Endpoint: `POST /whatsapp/close`. Untuk memakai nomor lagi: `scan_whatsapp` dari awal.
+9. `get_chat_contacts` (read, butuh API key)
+   - Ambil daftar kontak/nomor yang pernah chat (live chat inbox).
+   - Endpoint: `GET /whatsapp/chat-contacts`.
+10. `get_chat_history` (read, butuh API key)
+    - Ambil riwayat chat dengan satu nomor.
+    - Param: `to` (wajib), `limit` (default 20, maks 200).
+    - Endpoint: `GET /whatsapp/chat-history?to=&limit=`.
+11. `list_reminders` (read, butuh API key)
+    - Ambil daftar reminder milik sesi.
+    - Param: `page`, `limit`, `q`. Endpoint: `GET /reminders`.
+12. `create_reminder` (write, butuh API key)
+    - Buat reminder/jadwal kirim WhatsApp. Konfirmasi ke user sebelum create.
+    - Endpoint: `POST /reminders`.
+    - Field utama: `title`, `contacts[]`, `type` (`text`/`media`), `message`/`url`+`mediaType`, `schedule_type` (`once`/`daily`/`weekly`/`monthly`), `schedule_time` (ISO), `timezone`, `is_active`.
 
 ## Contoh payload tool
 

@@ -259,19 +259,91 @@ export function createServer(): McpServer {
     {
       description: "Ambil message logs untuk verifikasi hasil kirim.",
       inputSchema: {
-        q: z.string().optional().describe("Filter nomor/keyword."),
-        direction: z.enum(["incoming", "outgoing"]).optional(),
-        limit: z.number().int().positive().optional().describe("Jumlah data (default 10)."),
+        q: z.string().optional().describe("Filter isi/nomor pesan (opsional)."),
+        direction: z.string().optional().describe("outgoing | incoming | all"),
+        limit: z.number().int().positive().max(100).optional().describe("Batas hasil (default 20)."),
       },
     },
     (args, extra) =>
-      runTool(
-        "get_message_logs",
-        { q: args.q ?? "", direction: args.direction ?? "", limit: args.limit ?? 10 },
-        () => clientFor(extra).messageLogs(args.q ?? "", args.direction ?? "", args.limit ?? 10)
-      )
+      runTool("get_message_logs", args, () => clientFor(extra).messageLogs(args.q ?? "", args.direction ?? "", args.limit ?? 20))
   );
 
+  server.registerTool(
+    "get_chat_contacts",
+    {
+      description: "Ambil daftar kontak/nomor yang pernah chat di sesi WhatsApp ini (live chat inbox).",
+      inputSchema: {},
+    },
+    (_args, extra) => runTool("get_chat_contacts", undefined, () => clientFor(extra).chatContacts())
+  );
+
+  server.registerTool(
+    "get_chat_history",
+    {
+      description: "Ambil riwayat chat dengan satu nomor (live chat). Berguna untuk cek konteks sebelum kirim.",
+      inputSchema: {
+        to: z.string().describe("Nomor tujuan (contoh: 628123456789)."),
+        limit: z.number().int().positive().max(200).optional().describe("Jumlah pesan terakhir (default 20, maks 200)."),
+      },
+    },
+    (args, extra) =>
+      runTool("get_chat_history", args, () => clientFor(extra).chatHistory(args.to, args.limit ?? 20))
+  );
+
+  server.registerTool(
+    "list_reminders",
+    {
+      description: "Ambil daftar reminder WhatsApp milik sesi ini.",
+      inputSchema: {
+        page: z.number().int().positive().optional().describe("Halaman (default 1)."),
+        limit: z.number().int().positive().max(100).optional().describe("Jumlah per halaman (default 20)."),
+        q: z.string().optional().describe("Filter pencarian (opsional)."),
+      },
+    },
+    (args, extra) =>
+      runTool("list_reminders", args, () => clientFor(extra).listReminders(args.page ?? 1, args.limit ?? 20, args.q ?? ""))
+  );
+
+  server.registerTool(
+    "create_reminder",
+    {
+      description:
+        "Buat reminder WhatsApp (jadwal kirim pesan). Untuk media, upload dulu via upload_media lalu isi url+mediaType.",
+      inputSchema: {
+        title: z.string().describe("Judul reminder."),
+        contacts: z.array(z.string()).min(1).max(250).describe("Daftar nomor tujuan."),
+        type: z.enum(["text", "media"]).optional().describe("Jenis pesan. Default: text."),
+        message: z.string().optional().describe("Isi pesan (wajib untuk type text)."),
+        url: z.string().optional().describe("URL media (wajib untuk type media)."),
+        mediaType: z.enum(["document", "image", "video"]).optional().describe("Tipe media (wajib untuk type media)."),
+        schedule_type: z.enum(["once", "daily", "weekly", "monthly"]).describe("Tipe jadwal."),
+        schedule_time: z.string().describe("Waktu jadwal (ISO/date-time string)."),
+        is_active: z.boolean().optional().describe("Aktifkan reminder. Default: true."),
+        timezone: z.string().describe("Timezone, contoh: Asia/Jakarta."),
+        reply_gated_max_in_flight: z.number().int().min(1).max(50).optional().describe("Slot paralel reply-gated (opsional)."),
+        metadata: z.record(z.string(), z.string()).optional().describe("Placeholder {key} untuk message (opsional)."),
+      },
+    },
+    (args, extra) => {
+      const payload: Json = {
+        title: args.title,
+        contacts: args.contacts,
+        type: args.type ?? "text",
+        schedule_type: args.schedule_type,
+        schedule_time: args.schedule_time,
+        is_active: args.is_active ?? true,
+        timezone: args.timezone,
+      };
+      if (args.message !== undefined) payload.message = args.message;
+      if (args.url !== undefined) payload.url = args.url;
+      if (args.mediaType !== undefined) payload.mediaType = args.mediaType;
+      if (args.reply_gated_max_in_flight !== undefined) payload.reply_gated_max_in_flight = args.reply_gated_max_in_flight;
+      if (args.metadata !== undefined) payload.metadata = args.metadata;
+      return runTool("create_reminder", { ...payload, contacts: `[${args.contacts.length} nomor]` }, () =>
+        clientFor(extra).createReminder(payload)
+      );
+    }
+  );
   return server;
 }
 

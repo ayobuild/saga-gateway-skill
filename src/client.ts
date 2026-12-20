@@ -138,4 +138,32 @@ export class SagaClient {
     form.append("file", new Blob([new Uint8Array(data)], { type }), filename);
     return this.do("POST", "/media", { form });
   }
+
+  chatContacts() {
+    this.requireKey();
+    return this.do("GET", "/whatsapp/chat-contacts");
+  }
+
+  chatHistory(to: string, limit = 20) {
+    this.requireKey();
+    const safe = Math.min(Math.max(Number(limit) || 20, 1), 200);
+    return this.do("GET", "/whatsapp/chat-history", { query: { to, limit: String(safe) } });
+  }
+
+  listReminders(page = 1, limit = 20, q = "") {
+    this.requireKey();
+    return this.do("GET", "/reminders", {
+      query: {
+        page: String(page > 0 ? page : 1),
+        limit: String(limit > 0 ? limit : 20),
+        q,
+        sort_by: "desc",
+      },
+    });
+  }
+
+  createReminder(payload: Json) {
+    this.requireKey();
+    return this.do("POST", "/reminders", { json: payload });
+  }
 }
