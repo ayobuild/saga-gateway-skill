@@ -14,7 +14,7 @@ Kalau memakai server resmi, kamu **tidak perlu mengunduh atau menginstal apa pun
   "mcpServers": {
     "saga-gateway": {
       "type": "remote",
-      "url": "https://mcp.saga-gateway.id/mcp",
+      "url": "https://mcp.saga-gateway.id",
       "headers": { "Authorization": "Bearer api-key-kamu" }
     }
   }
@@ -161,7 +161,7 @@ Di sisi user, cukup daftarkan alamatnya:
   "servers": {
     "saga-gateway": {
       "type": "remote",
-      "url": "https://mcp.saga-gateway.id/mcp",
+      "url": "https://mcp.saga-gateway.id",
       "headers": { "Authorization": "Bearer api-key-kamu" },
       "enabled": true
     }
@@ -170,6 +170,8 @@ Di sisi user, cukup daftarkan alamatnya:
 ```
 
 Setiap permintaan membawa API key user sendiri, jadi satu server bisa melayani banyak user.
+
+Endpoint MCP ada di root domain (`/`), bukan `/mcp`.
 
 Beberapa nomor WhatsApp dalam satu aplikasi AI: daftarkan satu entry MCP per nomor (masing-masing dengan API key sendiri). Satu entry = satu nomor.
 Pembuatan domain + sertifikat HTTPS adalah pekerjaan di luar repo ini.

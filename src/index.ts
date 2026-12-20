@@ -288,11 +288,12 @@ async function startHttp() {
   const port = Number(addr.slice(addr.lastIndexOf(":") + 1));
 
   const httpServer = createHttpServer(async (req, res) => {
-    if (req.url === "/health") {
+    const path = (req.url ?? "/").split("?")[0];
+    if (path === "/health") {
       res.writeHead(200, { "Content-Type": "text/plain" }).end("ok");
       return;
     }
-    if (!req.url?.startsWith("/mcp")) {
+    if (path !== "/") {
       res.writeHead(404).end();
       return;
     }
