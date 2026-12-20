@@ -48,7 +48,8 @@ Urut sesuai alur pakai.
 2. `scan_whatsapp` (write, butuh API key)
    - Tautkan nomor WA ke gateway. Param: `mode` (`qr` | `pairing`), opsional `save_path`.
    - `qr` → response berisi QR (data URL); otomatis didecode dan disimpan sebagai PNG, field `code` diganti `saved:<path>` (`qr_saved_to`). Default path: `<temp>/saga-gateway-qr.png`.
-   - `qr` juga mengembalikan `qr_ascii` (teks blok) agar QR bisa langsung ditampilkan di chat; matikan dengan `ascii: false`. Scan ASCII bergantung font/background — PNG tetap acuan utama.
+   - `qr` juga mengembalikan `qr_ascii` (teks blok) agar QR bisa langsung ditampilkan di chat; matikan dengan `ascii: false`.
+   - Response MCP memuat `image` block (PNG base64) selain teks; client yang mendukung bisa merender QR langsung. Bila tidak, pakai `qr_saved_to` atau `qr_ascii`.
    - `pairing` → kode 8 digit untuk ditautkan via nomor telepon.
    - Setelah scan/pairing, tunggu lalu cek `get_session_statistic`.
 3. `get_session_statistic` (read, butuh API key)

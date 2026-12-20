@@ -1,66 +1,13 @@
 # Saga Gateway Skill
 
-MCP server untuk **Saga Gateway (WhatsApp API)**.
-Biar AI agent (OpenCode / Claude Desktop / Cursor / dll) bisa kirim dan cek WhatsApp langsung lewat tool, tanpa bikin backend integrasi tambahan.
+Penghubung antara AI (OpenCode, Claude Desktop, Cursor, dll) dan **Saga Gateway** (layanan WhatsApp API).
+Dengan ini AI bisa mengecek WhatsApp, menautkan nomor, dan mengirim pesan lewat obrolan biasa.
 
-> Jalan di **laptop user** (stdio MCP) atau sebagai **service remote** (HTTP MCP). Base URL sudah ditanam: `https://api.saga-gateway.id`.
+> Alamat server sudah ditanam: `https://api.saga-gateway.id`
 
-## About
+## Untuk user: cara paling gampang
 
-Saga Gateway Skill adalah MCP server yang menjembatani AI agent dengan Saga Gateway WhatsApp API.
-Cocok untuk operasi WhatsApp dari chat AI: ambil API key, tautkan nomor (QR/pairing), cek nomor terdaftar, kirim pesan, cek status session, dan verifikasi message log.
-
-- **Runtime**: Node.js 20+ (TypeScript); Bun 1.x juga didukung
-- **Mode**: lokal/stdio **atau** remote HTTP MCP (streamable)
-- **Auth**: `SAGA_GATEWAY_API_KEY` saja (bisa diambil lewat tool `get_api_key` dengan nomor WA + password)
-
-## Alur Pakai (end-to-end)
-
-```mermaid
-flowchart TD
-  A([Mulai]) --> B{Sudah punya akun Saga Gateway + nomor WA?}
-  B -- belum --> B1[Daftar / login di https://saga-gateway.id]
-  B1 --> C
-  B -- sudah --> C[Registrasi MCP di client]
-  C --> D[Panggil get_api_key: nomor WA + password]
-  D --> E[Simpan API key ke env / header, restart client]
-  E --> F[scan_whatsapp: QR atau pairing]
-  F --> G[get_session_statistic: status open]
-  G --> H{Nomor tujuan valid?}
-  H -- cek --> H1[check_whatsapp_number]
-  H1 --> I
-  H -- langsung --> I{Kirim media?}
-  I -- ya --> J[upload_media: dapat url]
-  I -- tidak --> K[send_whatsapp]
-  J --> K
-  K --> L[get_message_logs: verifikasi pending/success/failed]
-```
-
-| # | Yang kamu lakukan | Tool | Hasil |
-|---|---|---|---|
-| 0 | Punya akun + nomor WA aktif di Saga Gateway | - | kredensial login |
-| 1 | Daftarkan MCP di client (remote atau lokal) | - | tool `saga-gateway` muncul |
-| 2 | Minta agent ambil API key | `get_api_key` | `api_key` |
-| 3 | Simpan key ke env/header, restart client | - | semua tool bisa dipakai |
-| 4 | Cek device sudah konek | `get_session_statistic` | `status_device: open` |
-| 5 | Belum konek? tautkan nomor WA | `scan_whatsapp` (`qr`/`pairing`) | scan QR PNG / kode 8 digit, lalu ulangi cek sampai `open` |
-| 6 | (Opsional) cek nomor tujuan | `check_whatsapp_number` | terdaftar / tidak |
-| 7 | (Media) upload file lokal | `upload_media` | `url` |
-| 8 | Kirim pesan | `send_whatsapp` | masuk antrean |
-| 9 | Verifikasi | `get_message_logs` | `pending`/`success`/`failed` |
-
-Setelah daftar MCP, kamu cukup bicara natural ke agent:
-
-- "Ambil API key Saga Gateway, nomor 628xxx, password xxx."
-- "Tautkan WhatsApp pakai pairing code."
-- "Cek status session WhatsApp."
-- "Kirim WA ke 628xxx: Halo, ini test."
-
-Agent membaca `skills/saga-gateway/SKILL.md` lalu memilih tool sendiri.
-
-## Untuk User (paling simpel)
-
-Kalau memakai server resmi, tidak perlu clone/build. Daftarkan MCP remote di client:
+Kalau memakai server resmi, kamu **tidak perlu mengunduh atau menginstal apa pun**. Cukup daftarkan alamat server di aplikasi AI kamu:
 
 ```json
 {
@@ -74,41 +21,72 @@ Kalau memakai server resmi, tidak perlu clone/build. Daftarkan MCP remote di cli
 }
 ```
 
-Belum punya API key: panggil tool `get_api_key` (nomor WA + password), lalu isi key-nya di header dan restart client.
-Bagian di bawah untuk yang mau self-host / develop.
+Belum punya API key? Minta AI memanggil `get_api_key` (cukup nomor WhatsApp + password), lalu tempel key yang didapat di bagian `Authorization`, dan mulai ulang aplikasi AI.
 
-## Isi Repo
+> MCP itu standar yang membuat AI bisa memakai "tool" tambahan. Kamu tidak perlu memahami detailnya untuk memakainya.
 
-- `src/index.ts` — MCP server + registrasi tool (stdio & HTTP)
-- `src/client.ts` — HTTP client ke Saga Gateway API
-- `src/qr.ts` — decode data URL QR jadi file PNG
-- `skills/saga-gateway/SKILL.md` — skill/instruksi untuk AI agent
+## Alur pemakaian
 
-## Tool MCP
+```mermaid
+flowchart TD
+  A([Mulai]) --> B{Punya akun Saga Gateway?}
+  B -- belum --> B1[Daftar di https://saga-gateway.id]
+  B1 --> C
+  B -- sudah --> C[Daftarkan server di aplikasi AI]
+  C --> D{Sudah punya API key?}
+  D -- belum --> D1[Minta AI ambil key: nomor WA + password]
+  D1 --> E[Tempel key, mulai ulang aplikasi]
+  D -- sudah --> E
+  E --> F{Apakah AI bisa mengirim WhatsApp?}
+  F -- belum --> F1[Cek koneksi: kalau belum tersambung, scan QR atau pairing]
+  F1 --> G
+  F -- sudah --> G[Pakai: cek nomor, kirim pesan, cek laporan]
+```
 
-| Tool | Fungsi | Tipe |
+| # | Yang kamu lakukan | Hasil |
 |---|---|---|
-| `get_api_key` | Ambil API key pakai nomor WA + password (setup awal) | auth |
-| `scan_whatsapp` | Tautkan nomor WA (QR / pairing code); QR disimpan sebagai PNG + teks ASCII | write |
-| `close_whatsapp` | Putuskan koneksi WA dari gateway (data tetap aman) | write |
-| `check_whatsapp_number` | Cek nomor terdaftar di WhatsApp (preflight) | read |
-| `upload_media` | Upload file lokal ke file management gateway, dapat `url` | write |
-| `send_whatsapp` | Kirim pesan WA ke satu kontak (text/image/document) | write |
-| `get_session_statistic` | Cek status device/session gateway | read |
-| `get_message_logs` | Cek log pesan untuk verifikasi | read |
+| 0 | Punya akun Saga Gateway + nomor WhatsApp aktif | Bisa masuk |
+| 1 | Daftarkan server di aplikasi AI | AI melihat menu `saga-gateway` |
+| 2 | Ambil API key (kalau belum ada) | Key tersimpan di pengaturan |
+| 3 | Cek koneksi WhatsApp | Kalau belum nyambung: scan QR atau masukkan kode pairing |
+| 4 | (Opsional) cek nomor tujuan | Tahu nomornya punya WhatsApp atau tidak |
+| 5 | Kirim pesan (teks, gambar, dokumen) | Pesan masuk antrean |
+| 6 | Cek laporan pengiriman | Tahu status: pending / berhasil / gagal |
 
-Catatan penting:
-- HTTP `200` dari `send_whatsapp` = **masuk antrean**, bukan jaminan terkirim.
-- Tidak ada idempotency key; jangan retry buta, cek log dulu.
+Setelah terpasang, cukup bicara biasa ke AI:
+
+- "Cek status WhatsApp saya."
+- "Tautkan WhatsApp pakai pairing code."
+- "Kirim WA ke 628xxx: Halo, ini tes."
+- "Pesan tadi sudah terkirim belum?"
+
+## Tool yang tersedia
+
+| Tool | Gampangnya | Jenis |
+|---|---|---|
+| `get_api_key` | Ambil API key pakai nomor WA + password | setup |
+| `scan_whatsapp` | Tautkan nomor WA (scan QR atau kode pairing) | aksi |
+| `close_whatsapp` | Putuskan koneksi WA (data tetap aman) | aksi |
+| `check_whatsapp_number` | Cek nomor punya WhatsApp atau tidak | baca |
+| `upload_media` | Unggah file dulu supaya bisa dikirim sebagai gambar/dokumen | aksi |
+| `send_whatsapp` | Kirim pesan ke satu kontak | aksi |
+| `get_session_statistic` | Cek WhatsApp tersambung atau belum | baca |
+| `get_message_logs` | Cek laporan pesan yang dikirim | baca |
+
+Hal penting:
+- Pesan "berhasil dikirim" dari server berarti **masuk antrean**, belum tentu sudah diterima HP tujuan.
+- Tidak ada penanda anti-kirim-ganda. Kalau ragu, cek laporan dulu sebelum kirim ulang.
 - `upload_media` butuh paket Premium/Enterprise.
 
-## Prasyarat
+## Untuk yang mau menjalankan sendiri (developer)
 
-- Node.js 20+ atau Bun 1.x (kalau self-host)
-- Akun/API Saga Gateway
-- MCP client yang support stdio atau HTTP (OpenCode, Claude Desktop, Cursor, dll)
+### Prasyarat
 
-## Install (source)
+- Node.js 20+ atau Bun 1.x
+- Akun Saga Gateway
+- Aplikasi AI yang bisa memakai MCP (OpenCode, Claude Desktop, Cursor, dll)
+
+### Pasang dari kode
 
 ```bash
 git clone <REPO_URL> saga-gateway-skill
@@ -117,13 +95,11 @@ npm install
 npm run build
 ```
 
-Jalankan lokal: `node dist/index.js` (stdio) atau `npm run dev`.
+Jalankan di laptop: `node dist/index.js` (mode lokal) atau `npm run dev`.
 
-## Daftarkan ke MCP Client
+### Daftarkan di aplikasi AI
 
-### Stdio (lokal)
-
-Format umum (Claude Desktop / Cursor / dll):
+Mode lokal (format umum):
 
 ```json
 {
@@ -137,7 +113,7 @@ Format umum (Claude Desktop / Cursor / dll):
 }
 ```
 
-OpenCode (`~/.config/opencode/opencode.jsonc`) memakai key `mcp`:
+Di OpenCode (`~/.config/opencode/opencode.jsonc`) bentuknya:
 
 ```jsonc
 "mcp": {
@@ -152,34 +128,20 @@ OpenCode (`~/.config/opencode/opencode.jsonc`) memakai key `mcp`:
 }
 ```
 
-### Remote (HTTP MCP)
+### Mode server online (HTTP)
 
-Jalankan server:
+Kalau mau dipasang sebagai layanan tetap (mis. di `mcp.saga-gateway.id`):
 
 ```bash
 MCP_TRANSPORT=http MCP_ADDR=:8080 node dist/index.js
 ```
 
-Env:
-- `MCP_TRANSPORT=http` — aktifkan mode HTTP (default: stdio)
-- `MCP_ADDR` — alamat listen (default `:8080`)
-- `SAGA_GATEWAY_API_KEY` — opsional di server; user bisa kirim per request
+Pengaturan:
+- `MCP_TRANSPORT=http` — aktifkan mode online (default: lokal)
+- `MCP_ADDR` — alamat/port (default `:8080`)
+- `SAGA_GATEWAY_API_KEY` — opsional; user bisa mengirim key sendiri per permintaan
 
-Client cukup daftarkan URL:
-
-```json
-{
-  "mcpServers": {
-    "saga-gateway": {
-      "type": "remote",
-      "url": "https://mcp.saga-gateway.id/mcp",
-      "headers": { "Authorization": "Bearer api-key-kamu" }
-    }
-  }
-}
-```
-
-Di OpenCode:
+Di sisi user, cukup daftarkan alamatnya:
 
 ```jsonc
 "mcp": {
@@ -194,43 +156,39 @@ Di OpenCode:
 }
 ```
 
-`Authorization: Bearer <api_key>` dibaca per request; satu server bisa melayani banyak user.
-Deploy domain (`mcp.saga-gateway.id`) + TLS adalah infra di luar repo ini.
+Setiap permintaan membawa API key user sendiri, jadi satu server bisa melayani banyak user.
+Pembuatan domain + sertifikat HTTPS adalah pekerjaan di luar repo ini.
 
-## Skill (untuk AI Agent)
+## Kalau ada masalah
 
-```text
-skills/saga-gateway/SKILL.md
-```
-
-Berisi panduan pemakaian tool, format payload, guard, dan alur verifikasi.
-
-## Troubleshooting
-
-| Gejala | Penyebab umum | Solusi |
+| Yang terlihat | Kemungkinan | Solusi |
 |---|---|---|
-| `401 Invalid Token` | API key salah atau akun berubah | panggil `get_api_key` lagi, update env/header |
-| `SAGA_GATEWAY_API_KEY wajib` | key belum di-set | set env / `Authorization` lalu restart |
-| `403` di `upload_media` | paket Free | upgrade ke Premium/Enterprise |
-| `422` saat kirim | payload salah | cek `type`, `to`, `text`/`url` |
-| device `close`/`connecting` | nomor WA belum tertaut | `scan_whatsapp` lalu cek statistik |
-| kirim `200` tapi tidak diterima | masih antrean | cek `get_message_logs` sebelum retry |
+| `401 Invalid Token` | API key salah atau berubah | Ambil key lagi lewat `get_api_key` |
+| `SAGA_GATEWAY_API_KEY wajib` | Key belum diisi | Isi di pengaturan, mulai ulang |
+| `403` saat upload media | Paket Free | Naikkan ke Premium/Enterprise |
+| `422` saat kirim | Isian pesan tidak lengkap/salah | Cek tujuan, tipe, dan isi pesan |
+| WhatsApp `close`/`connecting` | Nomor belum tertaut | Scan QR atau pairing, lalu cek lagi |
+| Terkirim `200` tapi belum sampai | Masih antrean | Cek `get_message_logs` sebelum kirim ulang |
 
-## Catatan Keamanan
+## Keamanan
 
-- Jangan commit API key.
-- Simpan key di env/config lokal.
-- Batasi akses write tool (`send_whatsapp`, `scan_whatsapp`, `upload_media`) sesuai kebutuhan.
+- Jangan menyimpan atau membagikan API key di tempat umum.
+- Password hanya dipakai sekali saat mengambil API key.
+- Batasi akses tool yang bisa mengirim pesan atau menautkan perangkat.
 
-## Kapan Cocok / Tidak
+## Cocok untuk siapa
 
 Cocok:
-- User AI agent/power user yang ingin operasi WA lewat chat AI.
-- Tim ops/CS yang butuh kirim/cek cepat tanpa bikin integrasi backend.
+- User AI yang ingin mengoperasikan WhatsApp lewat obrolan AI.
+- Tim operasional/CS yang butuh kirim dan cek cepat.
 
 Kurang cocok:
-- Integrasi produk/backend produksi penuh → pakai API Saga Gateway langsung.
-- User awam non-teknis tanpa MCP client → lebih cocok dashboard/UI/no-code.
+- Integrasi penuh ke aplikasi produksi → pakai API Saga Gateway langsung.
+- User awam tanpa aplikasi AI yang mendukung MCP → lebih cocok dashboard resmi.
+
+## Skill untuk AI agent
+
+Panduan lengkap pemakaian tool untuk AI ada di `skills/saga-gateway/SKILL.md`.
 
 ## Lisensi
 

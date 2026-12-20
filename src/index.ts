@@ -10,7 +10,8 @@ import { SagaClient, SagaHTTPError, type Json } from "./client.js";
 import { decodeDataUrl, qrToAscii, saveDataUrl } from "./qr.js";
 
 type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
-type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
+type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
+type ToolResult = { content: Content[]; isError?: boolean };
 
 function clientFor(extra: Extra): SagaClient {
   const raw = extra.requestInfo?.headers?.authorization;
@@ -68,11 +69,17 @@ export function createServer(): McpServer {
         ascii: z.boolean().optional().describe("Sertakan QR versi teks (default true) agar bisa dibaca langsung di chat."),
       },
     },
-    (args, extra) =>
-      runTool("scan_whatsapp", { mode: args.mode }, async () => {
+    async (args, extra) => {
+      let qrPng = "";
+      const result = await runTool("scan_whatsapp", { mode: args.mode }, async () => {
         const res = await clientFor(extra).scanWhatsApp(args.mode);
         if (args.mode === "qr" && typeof res.code === "string" && res.code.startsWith("data:image")) {
           const dataUrl = res.code;
+          try {
+            qrPng = decodeDataUrl(dataUrl).toString("base64");
+          } catch (err) {
+            res.qr_image_error = err instanceof Error ? err.message : String(err);
+          }
           try {
             const path = await saveDataUrl(dataUrl, args.save_path);
             res.qr_saved_to = path;
@@ -89,7 +96,11 @@ export function createServer(): McpServer {
           }
         }
         return res;
-      })
+      });
+      // image block: client yang mendukung bisa render QR langsung di chat
+      if (qrPng) result.content.push({ type: "image", data: qrPng, mimeType: "image/png" });
+      return result;
+    }
   );
 
   server.registerTool(
