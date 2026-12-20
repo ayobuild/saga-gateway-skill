@@ -14,6 +14,50 @@ Cocok untuk operasi WhatsApp dari chat AI: ambil API key, tautkan nomor (QR/pair
 - **Mode**: lokal/stdio **atau** remote HTTP MCP (streamable)
 - **Auth**: `SAGA_GATEWAY_API_KEY` saja (bisa diambil lewat tool `get_api_key` dengan nomor WA + password)
 
+## Alur Pakai (end-to-end)
+
+```mermaid
+flowchart TD
+  A([Mulai]) --> B{Sudah punya akun Saga Gateway + nomor WA?}
+  B -- belum --> B1[Daftar / login di https://saga-gateway.id]
+  B1 --> C
+  B -- sudah --> C[Registrasi MCP di client]
+  C --> D[Panggil get_api_key: nomor WA + password]
+  D --> E[Simpan API key ke env / header, restart client]
+  E --> F[scan_whatsapp: QR atau pairing]
+  F --> G[get_session_statistic: status open]
+  G --> H{Nomor tujuan valid?}
+  H -- cek --> H1[check_whatsapp_number]
+  H1 --> I
+  H -- langsung --> I{Kirim media?}
+  I -- ya --> J[upload_media: dapat url]
+  I -- tidak --> K[send_whatsapp]
+  J --> K
+  K --> L[get_message_logs: verifikasi pending/success/failed]
+```
+
+| # | Yang kamu lakukan | Tool | Hasil |
+|---|---|---|---|
+| 0 | Punya akun + nomor WA aktif di Saga Gateway | - | kredensial login |
+| 1 | Daftarkan MCP di client (remote atau lokal) | - | tool `saga-gateway` muncul |
+| 2 | Minta agent ambil API key | `get_api_key` | `api_key` |
+| 3 | Simpan key ke env/header, restart client | - | semua tool bisa dipakai |
+| 4 | Cek device sudah konek | `get_session_statistic` | `status_device: open` |
+| 5 | Belum konek? tautkan nomor WA | `scan_whatsapp` (`qr`/`pairing`) | scan QR PNG / kode 8 digit, lalu ulangi cek sampai `open` |
+| 6 | (Opsional) cek nomor tujuan | `check_whatsapp_number` | terdaftar / tidak |
+| 7 | (Media) upload file lokal | `upload_media` | `url` |
+| 8 | Kirim pesan | `send_whatsapp` | masuk antrean |
+| 9 | Verifikasi | `get_message_logs` | `pending`/`success`/`failed` |
+
+Setelah daftar MCP, kamu cukup bicara natural ke agent:
+
+- "Ambil API key Saga Gateway, nomor 628xxx, password xxx."
+- "Tautkan WhatsApp pakai pairing code."
+- "Cek status session WhatsApp."
+- "Kirim WA ke 628xxx: Halo, ini test."
+
+Agent membaca `skills/saga-gateway/SKILL.md` lalu memilih tool sendiri.
+
 ## Untuk User (paling simpel)
 
 Kalau memakai server resmi, tidak perlu clone/build. Daftarkan MCP remote di client:
@@ -78,6 +122,8 @@ Jalankan lokal: `node dist/index.js` (stdio) atau `npm run dev`.
 
 ### Stdio (lokal)
 
+Format umum (Claude Desktop / Cursor / dll):
+
 ```json
 {
   "mcpServers": {
@@ -86,6 +132,19 @@ Jalankan lokal: `node dist/index.js` (stdio) atau `npm run dev`.
       "args": ["/absolute/path/ke/saga-gateway-skill/dist/index.js"],
       "env": { "SAGA_GATEWAY_API_KEY": "api-key-kamu" }
     }
+  }
+}
+```
+
+OpenCode (`~/.config/opencode/opencode.jsonc`) memakai key `mcp`:
+
+```jsonc
+"mcp": {
+  "saga-gateway": {
+    "type": "local",
+    "command": ["node", "/absolute/path/ke/saga-gateway-skill/dist/index.js"],
+    "environment": { "SAGA_GATEWAY_API_KEY": "api-key-kamu" },
+    "enabled": true
   }
 }
 ```
@@ -117,22 +176,21 @@ Client cukup daftarkan URL:
 }
 ```
 
+Di OpenCode:
+
+```jsonc
+"mcp": {
+  "saga-gateway": {
+    "type": "remote",
+    "url": "https://mcp.saga-gateway.id/mcp",
+    "headers": { "Authorization": "Bearer api-key-kamu" },
+    "enabled": true
+  }
+}
+```
+
 `Authorization: Bearer <api_key>` dibaca per request; satu server bisa melayani banyak user.
 Deploy domain (`mcp.saga-gateway.id`) + TLS adalah infra di luar repo ini.
-
-## Cara Pakai (contoh prompt)
-
-- "Cek status session WhatsApp Saga Gateway."
-- "Tautkan nomor WA pakai pairing code."
-- "Kirim WA text ke 62812xxx dengan pesan: Halo, ini test."
-- "Cek message log outgoing terakhir untuk 62812xxx."
-
-Alur aman yang disarankan:
-1. `get_session_statistic` → pastikan device `open`
-2. (opsional) `check_whatsapp_number`
-3. untuk media: `upload_media` → dapat `url`
-4. `send_whatsapp`
-5. `get_message_logs` → verifikasi `pending/success/failed`
 
 ## Skill (untuk AI Agent)
 
@@ -141,6 +199,17 @@ skills/saga-gateway/SKILL.md
 ```
 
 Berisi panduan pemakaian tool, format payload, guard, dan alur verifikasi.
+
+## Troubleshooting
+
+| Gejala | Penyebab umum | Solusi |
+|---|---|---|
+| `401 Invalid Token` | API key salah atau akun berubah | panggil `get_api_key` lagi, update env/header |
+| `SAGA_GATEWAY_API_KEY wajib` | key belum di-set | set env / `Authorization` lalu restart |
+| `403` di `upload_media` | paket Free | upgrade ke Premium/Enterprise |
+| `422` saat kirim | payload salah | cek `type`, `to`, `text`/`url` |
+| device `close`/`connecting` | nomor WA belum tertaut | `scan_whatsapp` lalu cek statistik |
+| kirim `200` tapi tidak diterima | masih antrean | cek `get_message_logs` sebelum retry |
 
 ## Catatan Keamanan
 

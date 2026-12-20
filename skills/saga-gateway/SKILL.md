@@ -24,33 +24,50 @@ Skill untuk pakai **Saga Gateway MCP** (server MCP lokal di repo ini) agar AI ag
 - Base URL ditanam: `https://api.saga-gateway.id`
 - Timeout ditanam: 30 detik
 
+## Alur setup (setelah clone / install)
+
+1. **Daftarkan MCP** ke client: stdio lokal (`command` + `env`) atau remote (`url` + header `Authorization`).
+2. **Pastikan API key**:
+   - Sudah punya key → set `SAGA_GATEWAY_API_KEY` / header, lalu pakai langsung.
+   - Belum punya → panggil `get_api_key` (`phone_number`, `password`) → simpan `api_key` → restart client. Password hanya dipakai sekali; key tidak expired kecuali data akun diubah.
+3. **Pastikan device konek**: `get_session_statistic` → cek `status_device`.
+   - `open` → lanjut.
+   - `close` / `connecting` / belum tertaut → `scan_whatsapp`:
+     - `qr` → buka PNG hasil `qr_saved_to` lalu scan dari HP;
+     - atau `pairing` → masukkan kode 8 digit di WhatsApp (Perangkat Tertaut → Tautkan dengan nomor telepon).
+   - Ulangi `get_session_statistic` sampai `open` (butuh beberapa detik setelah scan).
+4. **Siap dipakai**: `check_whatsapp_number` → (media: `upload_media`) → `send_whatsapp` → `get_message_logs`.
+
 ## Tool MCP yang tersedia
+
+Urut sesuai alur pakai.
+
 1. `get_api_key` (auth/setup)
    - Ambil API key dari nomor WA + password. Param: `phone_number`, `password`.
-   - Gunakan untuk setup awal; simpan hasil `api_key` ke env `SAGA_GATEWAY_API_KEY`, lalu restart MCP client/server.
+   - Hanya untuk bootstrap: simpan hasil `api_key` ke env `SAGA_GATEWAY_API_KEY` (atau header), lalu restart MCP client/server.
 2. `scan_whatsapp` (write, butuh API key)
    - Tautkan nomor WA ke gateway. Param: `mode` (`qr` | `pairing`), opsional `save_path`.
    - `qr` → response berisi QR (data URL); otomatis didecode dan disimpan sebagai PNG, field `code` diganti `saved:<path>` (`qr_saved_to`). Default path: `<temp>/saga-gateway-qr.png`. User tinggal buka file PNG itu untuk scan.
    - `pairing` → kode 8 digit untuk ditautkan via nomor telepon.
    - Setelah scan/pairing, tunggu lalu cek `get_session_statistic`.
-3. `check_whatsapp_number` (read, butuh API key)
+3. `get_session_statistic` (read, butuh API key)
+   - Cek status device/session. Pastikan `status_device` = `open` sebelum kirim.
+4. `check_whatsapp_number` (read, butuh API key)
    - Preflight: cek nomor terdaftar di WhatsApp. Param: `phone_number`.
    - Endpoint: `GET /contacts/check-registered-whatsapp?to=...`
-4. `upload_media` (write, butuh API key)
+5. `upload_media` (write, butuh API key)
    - Upload file lokal ke file management gateway. Param: `file_path` (path absolut).
    - Endpoint: `POST /media` (multipart, field `file`). Hasil: `url`.
    - Wajib sebelum kirim `image`/`document`. Butuh paket Premium/Enterprise (`403` di paket Free).
-5. `get_session_statistic` (read, butuh API key)
-   - Cek status device/session. Pastikan `status_device` = `open` sebelum kirim.
-6. `get_message_logs` (read, butuh API key)
-   - Verifikasi hasil kirim. Param: `q`, `direction` (`incoming|outgoing`), `limit`.
-7. `send_whatsapp` (write, butuh API key)
+6. `send_whatsapp` (write, butuh API key)
    - Kirim pesan WA ke **satu kontak**. Param utama:
      - `type`: `text` | `image` | `document`
      - `to` (wajib): nomor tujuan (`08xx`/`628xx`/`+62`) atau JID grup (`...@g.us`)
      - `text`: isi pesan (support placeholder `{name}` / `{key}`)
      - `url` (hasil `upload_media`), `caption` (opsional) untuk `image`/`document`
      - `metadata`: object untuk isi placeholder
+7. `get_message_logs` (read, butuh API key)
+   - Verifikasi hasil kirim. Param: `q`, `direction` (`incoming|outgoing`), `limit`.
 
 ## Contoh payload tool
 
@@ -79,7 +96,8 @@ Flow: `upload_media` (file lokal) → dapat `url` → `send_whatsapp`.
 
 ## Guard wajib
 - Jangan hardcode API key; pakai env.
-- Sebelum kirim penting: cek `get_session_statistic` (device harus `open`).
+- Jangan minta nomor/password kalau `SAGA_GATEWAY_API_KEY` sudah ada; `get_api_key` hanya saat bootstrap.
+- Sebelum kirim penting: cek `get_session_statistic` (device harus `open`). Jangan kirim saat `close`/`connecting`.
 - Jangan retry buta saat timeout/error jaringan; cek `get_message_logs` dulu (filter `q` nomor tujuan, `direction=outgoing`).
 - Validasi nomor/input sebelum kirim.
 - Kirim banyak nomor: panggil tool per nomor dengan jeda/rate control, jangan loop cepat.
