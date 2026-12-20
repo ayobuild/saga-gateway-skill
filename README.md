@@ -169,6 +169,8 @@ Di sisi user, cukup daftarkan alamatnya:
 ```
 
 Setiap permintaan membawa API key user sendiri, jadi satu server bisa melayani banyak user.
+
+Beberapa nomor WhatsApp dalam satu aplikasi AI: daftarkan satu entry MCP per nomor (masing-masing dengan API key sendiri). Satu entry = satu nomor.
 Pembuatan domain + sertifikat HTTPS adalah pekerjaan di luar repo ini.
 
 ## Kalau ada masalah
@@ -201,6 +203,7 @@ Kurang cocok:
 ## Skill untuk AI agent
 
 Panduan lengkap pemakaian tool untuk AI ada di `skills/saga-gateway/SKILL.md`.
+Server juga menyediakannya lewat MCP: resource `skill://saga-gateway` dan prompt `saga-gateway` (bisa dipanggil client sebagai perintah).
 
 ## Lisensi
 

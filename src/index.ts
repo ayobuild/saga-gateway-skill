@@ -74,6 +74,14 @@ export function createServer(): McpServer {
     })
   );
 
+  server.registerPrompt(
+    "saga-gateway",
+    { title: "Saga Gateway Skill", description: "Muat panduan skill Saga Gateway ke konteks." },
+    async () => ({
+      messages: [{ role: "user", content: { type: "text", text: await readFile(SKILL_PATH, "utf8") } }],
+    })
+  );
+
   server.registerTool(
     "get_api_key",
     {
