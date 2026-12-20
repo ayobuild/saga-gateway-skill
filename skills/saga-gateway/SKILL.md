@@ -68,6 +68,9 @@ Urut sesuai alur pakai.
      - `metadata`: object untuk isi placeholder
 7. `get_message_logs` (read, butuh API key)
    - Verifikasi hasil kirim. Param: `q`, `direction` (`incoming|outgoing`), `limit`.
+8. `close_whatsapp` (write, butuh API key)
+   - Putuskan koneksi WhatsApp dari gateway tanpa menghapus data. Tanpa param.
+   - Endpoint: `POST /whatsapp/close`. Untuk memakai nomor lagi: `scan_whatsapp` dari awal.
 
 ## Contoh payload tool
 

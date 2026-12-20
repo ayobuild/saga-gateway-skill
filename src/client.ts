@@ -98,6 +98,11 @@ export class SagaClient {
     return this.do("POST", "/whatsapp/scan", { json: { mode } });
   }
 
+  closeWhatsApp() {
+    this.requireKey();
+    return this.do("POST", "/whatsapp/close");
+  }
+
   async checkRegisteredWA(phone: string): Promise<Json> {
     this.requireKey();
     try {

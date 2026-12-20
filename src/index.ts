@@ -84,6 +84,16 @@ export function createServer(): McpServer {
   );
 
   server.registerTool(
+    "close_whatsapp",
+    {
+      description:
+        "Putuskan koneksi WhatsApp dari gateway tanpa menghapus data (kontak, log, reminder tetap aman). Untuk memakai nomor lagi: scan_whatsapp dari awal.",
+      inputSchema: {},
+    },
+    (_args, extra) => runTool("close_whatsapp", undefined, () => clientFor(extra).closeWhatsApp())
+  );
+
+  server.registerTool(
     "check_whatsapp_number",
     {
       description: "Cek apakah nomor terdaftar di WhatsApp (preflight sebelum kirim).",
