@@ -140,11 +140,13 @@ OpenCode (`~/.config/opencode/opencode.jsonc`) memakai key `mcp`:
 
 ```jsonc
 "mcp": {
-  "saga-gateway": {
-    "type": "local",
-    "command": ["node", "/absolute/path/ke/saga-gateway-skill/dist/index.js"],
-    "environment": { "SAGA_GATEWAY_API_KEY": "api-key-kamu" },
-    "enabled": true
+  "servers": {
+    "saga-gateway": {
+      "type": "local",
+      "command": ["node", "/absolute/path/ke/saga-gateway-skill/dist/index.js"],
+      "environment": { "SAGA_GATEWAY_API_KEY": "api-key-kamu" },
+      "enabled": true
+    }
   }
 }
 ```
@@ -180,11 +182,13 @@ Di OpenCode:
 
 ```jsonc
 "mcp": {
-  "saga-gateway": {
-    "type": "remote",
-    "url": "https://mcp.saga-gateway.id/mcp",
-    "headers": { "Authorization": "Bearer api-key-kamu" },
-    "enabled": true
+  "servers": {
+    "saga-gateway": {
+      "type": "remote",
+      "url": "https://mcp.saga-gateway.id/mcp",
+      "headers": { "Authorization": "Bearer api-key-kamu" },
+      "enabled": true
+    }
   }
 }
 ```
