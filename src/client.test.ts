@@ -71,3 +71,15 @@ test("closeWhatsApp menganggap sesi tidak ditemukan sebagai sudah tertutup", asy
     globalThis.fetch = original;
   }
 });
+
+test("closeWhatsApp menganggap connection closed sebagai sudah tertutup", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({ message: "Connection Closed" }), { status: 400 })) as typeof fetch;
+  try {
+    const res = await new SagaClient("key").closeWhatsApp();
+    assert.match(String(res.message), /already closed/i);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

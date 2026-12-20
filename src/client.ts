@@ -110,7 +110,7 @@ export class SagaClient {
       return await this.do("POST", "/whatsapp/close");
     } catch (err) {
       // sudah tertutup = tujuan tercapai, jangan jadikan error
-      if (err instanceof SagaHTTPError && err.response._http_status === 400 && /not found/i.test(String(err.response.message))) {
+      if (err instanceof SagaHTTPError && err.response._http_status === 400 && /not found|connection closed/i.test(String(err.response.message))) {
         return { message: "WhatsApp session already closed", _http_status: 200 };
       }
       throw err;
