@@ -8,6 +8,7 @@ import type { ServerNotification, ServerRequest } from "@modelcontextprotocol/sd
 import { z } from "zod";
 import { SagaClient, SagaHTTPError, type Json } from "./client.js";
 import { decodeDataUrl, qrToAscii, saveDataUrl } from "./qr.js";
+import { redact } from "./redact.js";
 
 type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
 type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
@@ -23,7 +24,8 @@ function clientFor(extra: Extra): SagaClient {
 function toolResult(name: string, request: unknown, res: unknown, err?: unknown): ToolResult {
   const out: Json = { tool: name };
   if (request !== undefined) out.request = request;
-  if (res !== undefined) out.response = res;
+  // get_api_key memang mengembalikan key ke user; tool lain tidak perlu menampakkannya
+  if (res !== undefined) out.response = name === "get_api_key" ? res : redact(res);
   if (err !== undefined) out.error = err instanceof Error ? err.message : String(err);
   const result: ToolResult = { content: [{ type: "text", text: JSON.stringify(out, null, 2) }] };
   if (err !== undefined) result.isError = true;

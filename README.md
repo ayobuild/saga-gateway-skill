@@ -89,7 +89,7 @@ Hal penting:
 ### Pasang dari kode
 
 ```bash
-git clone <REPO_URL> saga-gateway-skill
+git clone https://github.com/ayobuild/saga-gateway-skill.git saga-gateway-skill
 cd saga-gateway-skill
 npm install
 npm run build

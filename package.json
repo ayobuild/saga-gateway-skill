@@ -4,7 +4,7 @@
   "description": "MCP server for Saga Gateway WhatsApp API (local stdio or remote HTTP)",
   "main": "dist/index.js",
   "scripts": {
-    "test": "tsx --test src/qr.test.ts",
+    "test": "tsx --test src/qr.test.ts src/redact.test.ts src/client.test.ts",
     "build": "tsc",
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts"
@@ -13,8 +13,14 @@
     "type": "git",
     "url": "git+https://github.com/ayobuild/saga-gateway-skill.git"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "whatsapp",
+    "mcp",
+    "saga-gateway",
+    "ai-agent",
+    "model-context-protocol"
+  ],
+  "author": "ayobuild",
   "license": "MIT",
   "bugs": {
     "url": "https://github.com/ayobuild/saga-gateway-skill/issues"
@@ -32,5 +38,8 @@
   "type": "module",
   "bin": {
     "saga-gateway-skill": "dist/index.js"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
