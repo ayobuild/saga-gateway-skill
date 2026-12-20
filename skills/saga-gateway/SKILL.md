@@ -13,9 +13,9 @@ Skill untuk pakai **Saga Gateway MCP** (server MCP lokal di repo ini) agar AI ag
 - Cek log pesan keluar/masuk untuk verifikasi.
 - Setup agent/AI supaya bisa pakai Saga Gateway tanpa bikin backend tambahan.
 
-## Cara jalan (lokal)
-- MCP server ini **jalan di laptop user** (stdio), dipanggil oleh MCP client (OpenCode/Claude/Cursor).
-- Bukan layanan publik yang harus di-deploy terpisah.
+## Cara jalan
+- **Lokal (stdio)**: MCP server jalan di laptop user, dipanggil MCP client (OpenCode/Claude/Cursor).
+- **Remote (HTTP MCP)**: server di-deploy (mis. `mcp.saga-gateway.id`), client cukup daftarkan URL + header `Authorization: Bearer <api_key>`. Tidak perlu binary.
 - Yang tetap harus tersedia: API key + session WhatsApp gateway aktif.
 
 ## Env

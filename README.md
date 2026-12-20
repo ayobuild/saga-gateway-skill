@@ -1,23 +1,43 @@
 # Saga Gateway Skill
 
-MCP server lokal untuk **Saga Gateway (WhatsApp API)**.
+MCP server untuk **Saga Gateway (WhatsApp API)**.
 Biar AI agent (OpenCode / Claude Desktop / Cursor / dll) bisa kirim dan cek WhatsApp langsung lewat tool, tanpa bikin backend integrasi tambahan.
 
-> Jalan di **laptop user** (stdio MCP), hemat setup server integrasi. Butuh API key Saga Gateway saja (base URL sudah ditanam).
+> Jalan di **laptop user** (stdio MCP) atau sebagai **service remote** (HTTP MCP). Base URL sudah ditanam: `https://api.saga-gateway.id`.
 
 ## About
 
-Saga Gateway Skill adalah MCP server (stdio) yang menjembatani AI agent dengan Saga Gateway WhatsApp API (`https://api.saga-gateway.id`).
-Cocok untuk user yang mau operasi WhatsApp dari chat AI: ambil API key, cek nomor terdaftar, kirim pesan, cek status session, dan verifikasi message log.
+Saga Gateway Skill adalah MCP server yang menjembatani AI agent dengan Saga Gateway WhatsApp API.
+Cocok untuk operasi WhatsApp dari chat AI: ambil API key, tautkan nomor (QR/pairing), cek nomor terdaftar, kirim pesan, cek status session, dan verifikasi message log.
 
-- **Mode**: lokal/stdio (bukan service publik)
+- **Runtime**: Node.js 20+ (TypeScript); Bun 1.x juga didukung
+- **Mode**: lokal/stdio **atau** remote HTTP MCP (streamable)
 - **Auth**: `SAGA_GATEWAY_API_KEY` saja (bisa diambil lewat tool `get_api_key` dengan nomor WA + password)
-- **Distribusi**: source-only (clone + `go build`)
+
+## Untuk User (paling simpel)
+
+Kalau memakai server resmi, tidak perlu clone/build. Daftarkan MCP remote di client:
+
+```json
+{
+  "mcpServers": {
+    "saga-gateway": {
+      "type": "remote",
+      "url": "https://mcp.saga-gateway.id/mcp",
+      "headers": { "Authorization": "Bearer api-key-kamu" }
+    }
+  }
+}
+```
+
+Belum punya API key: panggil tool `get_api_key` (nomor WA + password), lalu isi key-nya di header dan restart client.
+Bagian di bawah untuk yang mau self-host / develop.
 
 ## Isi Repo
 
-- `main.go` — MCP server (`saga-gateway-skill`) + registrasi tool
-- `client.go` — HTTP client ke Saga Gateway API
+- `src/index.ts` — MCP server + registrasi tool (stdio & HTTP)
+- `src/client.ts` — HTTP client ke Saga Gateway API
+- `src/qr.ts` — decode data URL QR jadi file PNG
 - `skills/saga-gateway/SKILL.md` — skill/instruksi untuk AI agent
 
 ## Tool MCP
@@ -35,83 +55,98 @@ Cocok untuk user yang mau operasi WhatsApp dari chat AI: ambil API key, cek nomo
 Catatan penting:
 - HTTP `200` dari `send_whatsapp` = **masuk antrean**, bukan jaminan terkirim.
 - Tidak ada idempotency key; jangan retry buta, cek log dulu.
+- `upload_media` butuh paket Premium/Enterprise.
 
 ## Prasyarat
 
-- Go 1.25+ (untuk build dari source)
+- Node.js 20+ atau Bun 1.x (kalau self-host)
 - Akun/API Saga Gateway
-- MCP client yang support stdio (OpenCode, Claude Desktop, Cursor, dll)
+- MCP client yang support stdio atau HTTP (OpenCode, Claude Desktop, Cursor, dll)
 
 ## Install (source)
 
-### 1. Clone / download
 ```bash
 git clone <REPO_URL> saga-gateway-skill
 cd saga-gateway-skill
+npm install
+npm run build
 ```
-Atau download ZIP source lalu extract.
 
-### 2. Set API key
-Set env (pilih salah satu):
-- **Config MCP** (disarankan): isi `env.SAGA_GATEWAY_API_KEY` di config client (lihat contoh di bawah).
-- **Shell global**: `export SAGA_GATEWAY_API_KEY=api-key-kamu` (masukkan ke `~/.zshrc` / `~/.bashrc`).
-
-Belum punya API key: jalankan server dulu (tanpa key), panggil tool `get_api_key` (nomor WA + password), lalu set key-nya dan restart MCP client.
-
-Belum punya API key? Bisa ambil lewat tool `get_api_key` (input nomor WA + password), lalu simpan ke env.
-
-### 3. Build binary
-```bash
-mkdir -p build
-go build -o build/saga-gateway-skill .
-```
-Binary hasil build: `./build/saga-gateway-skill`.
-
-> Alternatif (setelah repo dipublish): `go install <MODULE_PATH>@latest` lalu pakai binary `saga-gateway-skill` dari `$GOBIN`.
+Jalankan lokal: `node dist/index.js` (stdio) atau `npm run dev`.
 
 ## Daftarkan ke MCP Client
 
-Server jalan lokal via stdio. Contoh config (sesuaikan format client kamu):
+### Stdio (lokal)
 
 ```json
 {
   "mcpServers": {
     "saga-gateway": {
-      "command": "/absolute/path/ke/saga-gateway-skill",
-      "env": {
-        "SAGA_GATEWAY_API_KEY": "api-key-kamu"
-      }
+      "command": "node",
+      "args": ["/absolute/path/ke/saga-gateway-skill/dist/index.js"],
+      "env": { "SAGA_GATEWAY_API_KEY": "api-key-kamu" }
     }
   }
 }
 ```
-Ganti `command` dengan path absolut binary hasil build/install (mis. `.../saga-gateway-skill/build/saga-gateway-skill`). Restart MCP client setelah config.
+
+### Remote (HTTP MCP)
+
+Jalankan server:
+
+```bash
+MCP_TRANSPORT=http MCP_ADDR=:8080 node dist/index.js
+```
+
+Env:
+- `MCP_TRANSPORT=http` — aktifkan mode HTTP (default: stdio)
+- `MCP_ADDR` — alamat listen (default `:8080`)
+- `SAGA_GATEWAY_API_KEY` — opsional di server; user bisa kirim per request
+
+Client cukup daftarkan URL:
+
+```json
+{
+  "mcpServers": {
+    "saga-gateway": {
+      "type": "remote",
+      "url": "https://mcp.saga-gateway.id/mcp",
+      "headers": { "Authorization": "Bearer api-key-kamu" }
+    }
+  }
+}
+```
+
+`Authorization: Bearer <api_key>` dibaca per request; satu server bisa melayani banyak user.
+Deploy domain (`mcp.saga-gateway.id`) + TLS adalah infra di luar repo ini.
 
 ## Cara Pakai (contoh prompt)
 
 - "Cek status session WhatsApp Saga Gateway."
+- "Tautkan nomor WA pakai pairing code."
 - "Kirim WA text ke 62812xxx dengan pesan: Halo, ini test."
 - "Cek message log outgoing terakhir untuk 62812xxx."
 
 Alur aman yang disarankan:
 1. `get_session_statistic` → pastikan device `open`
-2. `send_whatsapp`
-3. `get_message_logs` → verifikasi `pending/success/failed`
+2. (opsional) `check_whatsapp_number`
+3. untuk media: `upload_media` → dapat `url`
+4. `send_whatsapp`
+5. `get_message_logs` → verifikasi `pending/success/failed`
 
 ## Skill (untuk AI Agent)
 
-Skill ada di:
 ```text
 skills/saga-gateway/SKILL.md
 ```
 
-Berisi panduan pemakaian tool, format payload, guard, dan alur verifikasi. Paketkan bersama MCP ini supaya agent tidak salah pakai (mis. retry buta / salah format broadcast).
+Berisi panduan pemakaian tool, format payload, guard, dan alur verifikasi.
 
 ## Catatan Keamanan
 
 - Jangan commit API key.
 - Simpan key di env/config lokal.
-- Batasi akses write tool (`send_whatsapp`) sesuai kebutuhan.
+- Batasi akses write tool (`send_whatsapp`, `scan_whatsapp`, `upload_media`) sesuai kebutuhan.
 
 ## Kapan Cocok / Tidak
 

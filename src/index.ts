@@ -1,0 +1,211 @@
+#!/usr/bin/env node
+import { createServer as createHttpServer, type IncomingMessage } from "node:http";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import type { RequestHandlerExtra } from "@modelcontextprotocol/sdk/shared/protocol.js";
+import type { ServerNotification, ServerRequest } from "@modelcontextprotocol/sdk/types.js";
+import { z } from "zod";
+import { SagaClient, SagaHTTPError, type Json } from "./client.js";
+import { saveDataUrl } from "./qr.js";
+
+type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
+type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
+
+function clientFor(extra: Extra): SagaClient {
+  const raw = extra.requestInfo?.headers?.authorization;
+  const header = Array.isArray(raw) ? raw[0] : raw;
+  const key = header?.replace(/^Bearer\s+/i, "").trim() || process.env.SAGA_GATEWAY_API_KEY?.trim() || "";
+  return new SagaClient(key);
+}
+
+function toolResult(name: string, request: unknown, res: unknown, err?: unknown): ToolResult {
+  const out: Json = { tool: name };
+  if (request !== undefined) out.request = request;
+  if (res !== undefined) out.response = res;
+  if (err !== undefined) out.error = err instanceof Error ? err.message : String(err);
+  const result: ToolResult = { content: [{ type: "text", text: JSON.stringify(out, null, 2) }] };
+  if (err !== undefined) result.isError = true;
+  return result;
+}
+
+async function runTool(name: string, request: unknown, fn: () => Promise<unknown>): Promise<ToolResult> {
+  try {
+    return toolResult(name, request, await fn());
+  } catch (err) {
+    const res = err instanceof SagaHTTPError ? err.response : undefined;
+    return toolResult(name, request, res, err);
+  }
+}
+
+export function createServer(): McpServer {
+  const server = new McpServer({ name: "saga-gateway-skill", version: "0.2.0" });
+
+  server.registerTool(
+    "get_api_key",
+    {
+      description:
+        "Ambil API key Saga Gateway pakai nomor WA + password (untuk setup env SAGA_GATEWAY_API_KEY / header Authorization). Password tidak disimpan.",
+      inputSchema: {
+        phone_number: z.string().describe("Nomor WhatsApp akun Saga Gateway (08xx/628xx/+62)."),
+        password: z.string().describe("Password akun Saga Gateway."),
+      },
+    },
+    (args) =>
+      runTool("get_api_key", { phone_number: args.phone_number, password: "***" }, () =>
+        new SagaClient("").login(args.phone_number, args.password)
+      )
+  );
+
+  server.registerTool(
+    "scan_whatsapp",
+    {
+      description:
+        "Tautkan nomor WhatsApp ke gateway (QR atau pairing code). Untuk mode qr, gambar QR (data URL) disimpan sebagai PNG dan field code diganti path file. Setelah scan/pairing, cek status dengan get_session_statistic.",
+      inputSchema: {
+        mode: z.enum(["qr", "pairing"]).describe("qr = scan gambar, pairing = kode 8 digit."),
+        save_path: z.string().optional().describe("Path file PNG untuk QR. Default: <temp>/saga-gateway-qr.png"),
+      },
+    },
+    (args, extra) =>
+      runTool("scan_whatsapp", { mode: args.mode }, async () => {
+        const res = await clientFor(extra).scanWhatsApp(args.mode);
+        if (args.mode === "qr" && typeof res.code === "string" && res.code.startsWith("data:image")) {
+          try {
+            const path = await saveDataUrl(res.code, args.save_path);
+            res.qr_saved_to = path;
+            res.code = `saved:${path}`;
+          } catch (err) {
+            res.qr_save_error = err instanceof Error ? err.message : String(err);
+          }
+        }
+        return res;
+      })
+  );
+
+  server.registerTool(
+    "check_whatsapp_number",
+    {
+      description: "Cek apakah nomor terdaftar di WhatsApp (preflight sebelum kirim).",
+      inputSchema: { phone_number: z.string().describe("Nomor yang dicek (08xx/628xx/+62).") },
+    },
+    (args, extra) =>
+      runTool("check_whatsapp_number", { phone_number: args.phone_number }, () =>
+        clientFor(extra).checkRegisteredWA(args.phone_number)
+      )
+  );
+
+  server.registerTool(
+    "send_whatsapp",
+    {
+      description:
+        "Kirim pesan WhatsApp ke satu kontak via Saga Gateway (text, image, document). Respons 200 = masuk antrean (bukan pasti terkirim).",
+      inputSchema: {
+        type: z.enum(["text", "image", "document"]).default("text"),
+        to: z.string().describe("Nomor tujuan (08xx/628xx/+62) atau JID grup."),
+        text: z.string().optional().describe("Isi pesan (type=text). Mendukung {name} dan metadata key."),
+        url: z.string().optional().describe("URL media hasil upload_media (type=image|document)."),
+        caption: z.string().optional().describe("Caption media, opsional."),
+        metadata: z.record(z.string(), z.unknown()).optional().describe("Key-value untuk placeholder {key}."),
+      },
+    },
+    (args, extra) =>
+      runTool("send_whatsapp", { ...args, url: args.url ?? "" }, async () => {
+        const payload: Json = { to: args.to };
+        if (args.type === "text") {
+          payload.type = "text";
+          if (args.text) payload.text = args.text;
+        } else {
+          payload.type = "media";
+          payload.mediaType = args.type;
+          if (args.url) payload.url = args.url;
+          if (args.caption !== undefined) payload.caption = args.caption;
+        }
+        if (args.metadata !== undefined) payload.metadata = args.metadata;
+        return clientFor(extra).send(payload);
+      })
+  );
+
+  server.registerTool(
+    "upload_media",
+    {
+      description:
+        "Upload file lokal ke file management Saga Gateway (POST /media) dan dapatkan url untuk send_whatsapp image/document. Butuh paket Premium/Enterprise.",
+      inputSchema: { file_path: z.string().describe("Path absolut file lokal (jpg/png/pdf/dll).") },
+    },
+    (args, extra) =>
+      runTool("upload_media", { file_path: args.file_path }, () => clientFor(extra).uploadMedia(args.file_path))
+  );
+
+  server.registerTool(
+    "get_session_statistic",
+    {
+      description: "Cek status device/session saga-gateway (status_device open/close/connecting, dll).",
+      inputSchema: {},
+    },
+    (_args, extra) => runTool("get_session_statistic", undefined, () => clientFor(extra).statistic())
+  );
+
+  server.registerTool(
+    "get_message_logs",
+    {
+      description: "Ambil message logs untuk verifikasi hasil kirim.",
+      inputSchema: {
+        q: z.string().optional().describe("Filter nomor/keyword."),
+        direction: z.enum(["incoming", "outgoing"]).optional(),
+        limit: z.number().int().positive().optional().describe("Jumlah data (default 10)."),
+      },
+    },
+    (args, extra) =>
+      runTool(
+        "get_message_logs",
+        { q: args.q ?? "", direction: args.direction ?? "", limit: args.limit ?? 10 },
+        () => clientFor(extra).messageLogs(args.q ?? "", args.direction ?? "", args.limit ?? 10)
+      )
+  );
+
+  return server;
+}
+
+async function readBody(req: IncomingMessage): Promise<unknown> {
+  if (req.method !== "POST") return undefined;
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(chunk as Buffer);
+  const raw = Buffer.concat(chunks).toString("utf8");
+  return raw ? JSON.parse(raw) : undefined;
+}
+
+async function startHttp() {
+  const addr = process.env.MCP_ADDR?.trim() || ":8080";
+  const port = Number(addr.slice(addr.lastIndexOf(":") + 1));
+
+  const httpServer = createHttpServer(async (req, res) => {
+    if (!req.url?.startsWith("/mcp")) {
+      res.writeHead(404).end();
+      return;
+    }
+    try {
+      const server = createServer();
+      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+      res.on("close", () => {
+        void transport.close();
+        void server.close();
+      });
+      await server.connect(transport);
+      await transport.handleRequest(req, res, await readBody(req));
+    } catch (err) {
+      console.error(err);
+      if (!res.headersSent) res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32603, message: "Internal server error" }, id: null }));
+    }
+  });
+
+  await new Promise<void>((resolve) => httpServer.listen(port, resolve));
+  console.error(`MCP HTTP (streamable) listening on ${addr}`);
+}
+
+if ((process.env.MCP_TRANSPORT ?? "").toLowerCase() === "http") {
+  await startHttp();
+} else {
+  await createServer().connect(new StdioServerTransport());
+}
