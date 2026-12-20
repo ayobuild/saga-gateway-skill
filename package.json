@@ -41,5 +41,10 @@
   },
   "engines": {
     "node": ">=20"
-  }
+  },
+  "files": [
+    "dist",
+    "skills"
+  ],
+  "prepack": "npm run build"
 }

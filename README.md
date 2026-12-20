@@ -21,7 +21,8 @@ Kalau memakai server resmi, kamu **tidak perlu mengunduh atau menginstal apa pun
 }
 ```
 
-Belum punya API key? Minta AI memanggil `get_api_key` (cukup nomor WhatsApp + password), lalu tempel key yang didapat di bagian `Authorization`, dan mulai ulang aplikasi AI.
+Belum punya API key? Minta AI memanggil `get_api_key` (cukup nomor WhatsApp + password).
+Di mode lokal, key langsung aktif untuk langkah berikutnya. Di mode online, tempel key di bagian `Authorization` lalu sambungkan ulang.
 
 > MCP itu standar yang membuat AI bisa memakai "tool" tambahan. Kamu tidak perlu memahami detailnya untuk memakainya.
 
@@ -35,7 +36,7 @@ flowchart TD
   B -- sudah --> C[Daftarkan server di aplikasi AI]
   C --> D{Sudah punya API key?}
   D -- belum --> D1[Minta AI ambil key: nomor WA + password]
-  D1 --> E[Tempel key, mulai ulang aplikasi]
+  D1 --> E[Key aktif: lokal otomatis, online tempel di pengaturan]
   D -- sudah --> E
   E --> F{Apakah AI bisa mengirim WhatsApp?}
   F -- belum --> F1[Cek koneksi: kalau belum tersambung, scan QR atau pairing]
@@ -96,6 +97,17 @@ npm run build
 ```
 
 Jalankan di laptop: `node dist/index.js` (mode lokal) atau `npm run dev`.
+
+Kalau sudah dipublikasikan ke npm: `npx saga-gateway-skill`.
+
+### Jalankan dengan Docker
+
+```bash
+docker build -t saga-gateway-skill .
+docker run --rm -p 8080:8080 saga-gateway-skill
+```
+
+Container otomatis memakai mode online di port 8080. Cek server hidup: `curl http://localhost:8080/health`.
 
 ### Daftarkan di aplikasi AI
 
@@ -164,7 +176,7 @@ Pembuatan domain + sertifikat HTTPS adalah pekerjaan di luar repo ini.
 | Yang terlihat | Kemungkinan | Solusi |
 |---|---|---|
 | `401 Invalid Token` | API key salah atau berubah | Ambil key lagi lewat `get_api_key` |
-| `SAGA_GATEWAY_API_KEY wajib` | Key belum diisi | Isi di pengaturan, mulai ulang |
+| `SAGA_GATEWAY_API_KEY wajib` | Key belum diisi | Jalankan `get_api_key` (lokal) atau isi header lalu sambungkan ulang |
 | `403` saat upload media | Paket Free | Naikkan ke Premium/Enterprise |
 | `422` saat kirim | Isian pesan tidak lengkap/salah | Cek tujuan, tipe, dan isi pesan |
 | WhatsApp `close`/`connecting` | Nomor belum tertaut | Scan QR atau pairing, lalu cek lagi |

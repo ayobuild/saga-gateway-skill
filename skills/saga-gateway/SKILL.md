@@ -29,7 +29,10 @@ Skill untuk pakai **Saga Gateway MCP** (server MCP lokal di repo ini) agar AI ag
 1. **Daftarkan MCP** ke client: stdio lokal (`command` + `env`) atau remote (`url` + header `Authorization`).
 2. **Pastikan API key**:
    - Sudah punya key → set `SAGA_GATEWAY_API_KEY` / header, lalu pakai langsung.
-   - Belum punya → panggil `get_api_key` (`phone_number`, `password`) → simpan `api_key` → restart client. Password hanya dipakai sekali; key tidak expired kecuali data akun diubah.
+   - Belum punya → panggil `get_api_key` (`phone_number`, `password`).
+     - Mode lokal/stdio: key otomatis dipakai panggilan berikutnya (`api_key_cached: true`); simpan ke env bila ingin tetap ada setelah restart.
+     - Mode online/HTTP: tempel key di header `Authorization` lalu sambungkan ulang.
+   - Password hanya dipakai sekali; key tidak expired kecuali data akun diubah.
 3. **Pastikan device konek**: `get_session_statistic` → cek `status_device`.
    - `open` → lanjut.
    - `close` / `connecting` / belum tertaut → `scan_whatsapp`:
@@ -44,7 +47,7 @@ Urut sesuai alur pakai.
 
 1. `get_api_key` (auth/setup)
    - Ambil API key dari nomor WA + password. Param: `phone_number`, `password`.
-   - Hanya untuk bootstrap: simpan hasil `api_key` ke env `SAGA_GATEWAY_API_KEY` (atau header), lalu restart MCP client/server.
+   - Hanya untuk bootstrap. Mode lokal: hasil `api_key` langsung aktif di proses yang berjalan. Mode online: kirim lewat header `Authorization` di request berikutnya.
 2. `scan_whatsapp` (write, butuh API key)
    - Tautkan nomor WA ke gateway. Param: `mode` (`qr` | `pairing`), opsional `save_path`.
    - `qr` → response berisi QR (data URL); otomatis didecode dan disimpan sebagai PNG, field `code` diganti `saved:<path>` (`qr_saved_to`). Default path: `<temp>/saga-gateway-qr.png`.

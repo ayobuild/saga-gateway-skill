@@ -1,5 +1,7 @@
 #!/usr/bin/env node
+import { readFile } from "node:fs/promises";
 import { createServer as createHttpServer, type IncomingMessage } from "node:http";
+import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -14,10 +16,22 @@ type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
 type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
 type ToolResult = { content: Content[]; isError?: boolean };
 
+// key hasil login di mode lokal; hanya satu user per proses, aman di-cache.
+// mode HTTP tidak boleh cache global: satu server melayani banyak user.
+let cachedApiKey = "";
+
+function isHttpMode(): boolean {
+  return (process.env.MCP_TRANSPORT ?? "").toLowerCase() === "http";
+}
+
 function clientFor(extra: Extra): SagaClient {
   const raw = extra.requestInfo?.headers?.authorization;
   const header = Array.isArray(raw) ? raw[0] : raw;
-  const key = header?.replace(/^Bearer\s+/i, "").trim() || process.env.SAGA_GATEWAY_API_KEY?.trim() || "";
+  const key =
+    header?.replace(/^Bearer\s+/i, "").trim() ||
+    (isHttpMode() ? "" : cachedApiKey) ||
+    process.env.SAGA_GATEWAY_API_KEY?.trim() ||
+    "";
   return new SagaClient(key);
 }
 
@@ -41,8 +55,24 @@ async function runTool(name: string, request: unknown, fn: () => Promise<unknown
   }
 }
 
+const SKILL_URI = "skill://saga-gateway";
+const SKILL_PATH = fileURLToPath(new URL("../skills/saga-gateway/SKILL.md", import.meta.url));
+
 export function createServer(): McpServer {
   const server = new McpServer({ name: "saga-gateway-skill", version: "0.2.0" });
+
+  server.registerResource(
+    "saga-gateway-skill",
+    SKILL_URI,
+    {
+      title: "Saga Gateway Skill",
+      description: "Panduan pemakaian tool, kontrak payload, guard, dan alur verifikasi.",
+      mimeType: "text/markdown",
+    },
+    async (uri) => ({
+      contents: [{ uri: uri.href, mimeType: "text/markdown", text: await readFile(SKILL_PATH, "utf8") }],
+    })
+  );
 
   server.registerTool(
     "get_api_key",
@@ -55,9 +85,14 @@ export function createServer(): McpServer {
       },
     },
     (args) =>
-      runTool("get_api_key", { phone_number: args.phone_number, password: "***" }, () =>
-        new SagaClient("").login(args.phone_number, args.password)
-      )
+      runTool("get_api_key", { phone_number: args.phone_number, password: "***" }, async () => {
+        const res = await new SagaClient("").login(args.phone_number, args.password);
+        if (!isHttpMode() && typeof res.api_key === "string" && res.api_key) {
+          cachedApiKey = res.api_key;
+          res.api_key_cached = true;
+        }
+        return res;
+      })
   );
 
   server.registerTool(
@@ -212,6 +247,10 @@ async function startHttp() {
   const port = Number(addr.slice(addr.lastIndexOf(":") + 1));
 
   const httpServer = createHttpServer(async (req, res) => {
+    if (req.url === "/health") {
+      res.writeHead(200, { "Content-Type": "text/plain" }).end("ok");
+      return;
+    }
     if (!req.url?.startsWith("/mcp")) {
       res.writeHead(404).end();
       return;
@@ -234,9 +273,16 @@ async function startHttp() {
 
   await new Promise<void>((resolve) => httpServer.listen(port, resolve));
   console.error(`MCP HTTP (streamable) listening on ${addr}`);
+
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.on(signal, () => {
+      httpServer.close(() => process.exit(0));
+      setTimeout(() => process.exit(1), 5000).unref();
+    });
+  }
 }
 
-if ((process.env.MCP_TRANSPORT ?? "").toLowerCase() === "http") {
+if (isHttpMode()) {
   await startHttp();
 } else {
   await createServer().connect(new StdioServerTransport());
