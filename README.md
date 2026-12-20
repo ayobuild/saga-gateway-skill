@@ -89,7 +89,7 @@ Bagian di bawah untuk yang mau self-host / develop.
 | Tool | Fungsi | Tipe |
 |---|---|---|
 | `get_api_key` | Ambil API key pakai nomor WA + password (setup awal) | auth |
-| `scan_whatsapp` | Tautkan nomor WA (QR / pairing code); QR PNG disimpan ke file | write |
+| `scan_whatsapp` | Tautkan nomor WA (QR / pairing code); QR disimpan sebagai PNG + teks ASCII | write |
 | `close_whatsapp` | Putuskan koneksi WA dari gateway (data tetap aman) | write |
 | `check_whatsapp_number` | Cek nomor terdaftar di WhatsApp (preflight) | read |
 | `upload_media` | Upload file lokal ke file management gateway, dapat `url` | write |

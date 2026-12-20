@@ -47,7 +47,8 @@ Urut sesuai alur pakai.
    - Hanya untuk bootstrap: simpan hasil `api_key` ke env `SAGA_GATEWAY_API_KEY` (atau header), lalu restart MCP client/server.
 2. `scan_whatsapp` (write, butuh API key)
    - Tautkan nomor WA ke gateway. Param: `mode` (`qr` | `pairing`), opsional `save_path`.
-   - `qr` → response berisi QR (data URL); otomatis didecode dan disimpan sebagai PNG, field `code` diganti `saved:<path>` (`qr_saved_to`). Default path: `<temp>/saga-gateway-qr.png`. User tinggal buka file PNG itu untuk scan.
+   - `qr` → response berisi QR (data URL); otomatis didecode dan disimpan sebagai PNG, field `code` diganti `saved:<path>` (`qr_saved_to`). Default path: `<temp>/saga-gateway-qr.png`.
+   - `qr` juga mengembalikan `qr_ascii` (teks blok) agar QR bisa langsung ditampilkan di chat; matikan dengan `ascii: false`. Scan ASCII bergantung font/background — PNG tetap acuan utama.
    - `pairing` → kode 8 digit untuk ditautkan via nomor telepon.
    - Setelah scan/pairing, tunggu lalu cek `get_session_statistic`.
 3. `get_session_statistic` (read, butuh API key)

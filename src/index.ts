@@ -7,7 +7,7 @@ import type { RequestHandlerExtra } from "@modelcontextprotocol/sdk/shared/proto
 import type { ServerNotification, ServerRequest } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { SagaClient, SagaHTTPError, type Json } from "./client.js";
-import { saveDataUrl } from "./qr.js";
+import { decodeDataUrl, qrToAscii, saveDataUrl } from "./qr.js";
 
 type Extra = RequestHandlerExtra<ServerRequest, ServerNotification>;
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
@@ -65,18 +65,27 @@ export function createServer(): McpServer {
       inputSchema: {
         mode: z.enum(["qr", "pairing"]).describe("qr = scan gambar, pairing = kode 8 digit."),
         save_path: z.string().optional().describe("Path file PNG untuk QR. Default: <temp>/saga-gateway-qr.png"),
+        ascii: z.boolean().optional().describe("Sertakan QR versi teks (default true) agar bisa dibaca langsung di chat."),
       },
     },
     (args, extra) =>
       runTool("scan_whatsapp", { mode: args.mode }, async () => {
         const res = await clientFor(extra).scanWhatsApp(args.mode);
         if (args.mode === "qr" && typeof res.code === "string" && res.code.startsWith("data:image")) {
+          const dataUrl = res.code;
           try {
-            const path = await saveDataUrl(res.code, args.save_path);
+            const path = await saveDataUrl(dataUrl, args.save_path);
             res.qr_saved_to = path;
             res.code = `saved:${path}`;
           } catch (err) {
             res.qr_save_error = err instanceof Error ? err.message : String(err);
+          }
+          if (args.ascii !== false) {
+            try {
+              res.qr_ascii = qrToAscii(decodeDataUrl(dataUrl));
+            } catch (err) {
+              res.qr_ascii_error = err instanceof Error ? err.message : String(err);
+            }
           }
         }
         return res;
