@@ -3,3 +3,8 @@ dist/
 .env
 .DS_Store
 build/
+
+# Local deploy / backups
+deploy.sh
+docker-compose.yml.bak.*
+docker-compose.yml.from_pull
