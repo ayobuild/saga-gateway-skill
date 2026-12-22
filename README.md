@@ -41,7 +41,7 @@ flowchart TD
   E --> F{Apakah AI bisa mengirim WhatsApp?}
   F -- belum --> F1[Cek koneksi: kalau belum tersambung, scan QR atau pairing]
   F1 --> G
-  F -- sudah --> G[Pakai: cek nomor, kirim pesan, cek laporan]
+  F -- sudah --> G[Pakai: kirim pesan (auto cek nomor), cek laporan]
 ```
 
 | # | Yang kamu lakukan | Hasil |
@@ -50,7 +50,7 @@ flowchart TD
 | 1 | Daftarkan server di aplikasi AI | AI melihat menu `saga-gateway` |
 | 2 | Ambil API key (kalau belum ada) | Key tersimpan di pengaturan |
 | 3 | Cek koneksi WhatsApp | Kalau belum nyambung: scan QR atau masukkan kode pairing |
-| 4 | (Opsional) cek nomor tujuan | Tahu nomornya punya WhatsApp atau tidak |
+| 4 | Cek nomor tujuan (wajib) | Otomatis saat kirim; bisa juga manual dengan `check_whatsapp_number` |
 | 5 | Kirim pesan (teks, gambar, dokumen) | Pesan masuk antrean |
 | 6 | Cek laporan pengiriman | Tahu status: pending / berhasil / gagal |
 

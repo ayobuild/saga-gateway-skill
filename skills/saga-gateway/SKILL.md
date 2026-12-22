@@ -39,7 +39,7 @@ Skill untuk pakai **Saga Gateway MCP** (server MCP lokal di repo ini) agar AI ag
      - `qr` → buka PNG hasil `qr_saved_to` lalu scan dari HP;
      - atau `pairing` → masukkan kode 8 digit di WhatsApp (Perangkat Tertaut → Tautkan dengan nomor telepon).
    - Ulangi `get_session_statistic` sampai `open` (butuh beberapa detik setelah scan).
-4. **Siap dipakai**: `check_whatsapp_number` → (media: `upload_media`) → `send_whatsapp` → `get_message_logs`.
+4. **Siap dipakai**: (media: `upload_media`) → `send_whatsapp` → `get_message_logs`. Wajib: nomor WA dicek dulu — `send_whatsapp` otomatis cek (kecuali JID grup); `check_whatsapp_number` tetap bisa dipakai manual.
 
 ## Tool MCP yang tersedia
 
@@ -67,7 +67,7 @@ Urut sesuai alur pakai.
    - Wajib sebelum kirim `image`/`document`. Butuh paket Premium/Enterprise (`403` di paket Free).
    - Ekstensi yang diterima: csv, xls, xlsx, png, jpg, jpeg, pdf.
 6. `send_whatsapp` (write, butuh API key)
-   - Kirim pesan WA ke **satu kontak**. Param utama:
+   - Kirim pesan WA ke **satu kontak**. Sebelum kirim, otomatis cek nomor terdaftar WA (skip check untuk JID grup `@g.us`); gagal jika nomor tidak terdaftar. Param utama:
      - `type`: `text` | `image` | `document`
      - `to` (wajib): nomor tujuan (`08xx`/`628xx`/`+62`) atau JID grup (`...@g.us`)
      - `text`: isi pesan (support placeholder `{name}` / `{key}`)

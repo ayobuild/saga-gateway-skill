@@ -181,7 +181,7 @@ export function createServer(): McpServer {
     "send_whatsapp",
     {
       description:
-        "Kirim pesan WhatsApp ke satu kontak via Saga Gateway (text, image, document). Respons 200 = masuk antrean (bukan pasti terkirim).",
+        "Kirim pesan WhatsApp ke satu kontak via Saga Gateway (text, image, document). Preflight: cek nomor WA terdaftar dulu (kecuali JID grup). Respons 200 = masuk antrean (bukan pasti terkirim).",
       inputSchema: {
         type: z.enum(["text", "image", "document"]).default("text"),
         to: z.string().describe("Nomor tujuan (08xx/628xx/+62) atau JID grup."),
@@ -193,6 +193,17 @@ export function createServer(): McpServer {
     },
     (args, extra) =>
       runTool("send_whatsapp", { ...args, url: args.url ?? "" }, async () => {
+        const client = clientFor(extra);
+        const to = String(args.to ?? "").trim();
+        if (!to.endsWith("@g.us")) {
+          const check = await client.checkRegisteredWA(to);
+          const msg = String(check.message ?? "");
+          const registered = /registered/i.test(msg) && !/not registered|belum/i.test(msg);
+          if (!registered) {
+            throw new Error(`Nomor tidak terdaftar di WhatsApp: ${to}. ${msg || "check-registered-whatsapp gagal"}`);
+          }
+        }
+
         const payload: Json = { to: args.to };
         if (args.type === "text") {
           payload.type = "text";
@@ -204,7 +215,7 @@ export function createServer(): McpServer {
           if (args.caption !== undefined) payload.caption = args.caption;
         }
         if (args.metadata !== undefined) payload.metadata = args.metadata;
-        return clientFor(extra).send(payload);
+        return client.send(payload);
       })
   );
 
